@@ -40,6 +40,8 @@ var race_visual: Node3D
 var hero_class_name := "Guerriero"
 var gold_coins := 0
 var monster_kills := 0
+var quest_progress := 0
+var quest_completions := 0
 var inventory_items: Array[String] = []
 var equipped_weapon := ""
 var equipped_armor := ""
@@ -244,7 +246,7 @@ func _exit_dungeon() -> void:
     enemy_node = null
     hero.global_position = Vector3(0, 0.2, -20)
     status_label.text = "DUNGEON COMPLETATO! RICOMPENSA OTTENUTA"
-    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
+    quest_label.text = "CONTRATTO: creature %d/3 • completati: %d" % [quest_progress, quest_completions]
 
 func _create_tree(pos: Vector3, s: float) -> void:
     var tree := Node3D.new()
@@ -753,20 +755,26 @@ func _grant_monster_rewards() -> void:
         _exit_dungeon()
         return
     monster_kills += 1
+    quest_progress += 1
     gold_coins += 10
     inventory_items.append("Pozione minore")
     if monster_kills == 1 and not inventory_items.has("Spada del viandante"):
         inventory_items.append("Spada del viandante")
     elif monster_kills == 2 and not inventory_items.has("Corazza rinforzata"):
         inventory_items.append("Corazza rinforzata")
-    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
-    if monster_kills == 3:
-        quest_label.text = "MISSIONE COMPLETATA! Ricompensa: 30 oro"
+    if quest_progress >= 3:
+        quest_progress = 0
+        quest_completions += 1
         gold_coins += 30
-    elif monster_kills < 3:
-        enemy_hp = 100.0
-        _create_enemy(Vector3(-3.8 if monster_kills % 2 == 1 else 3.8, 0, -12.0 - float(monster_kills) * 2.0))
+        inventory_items.append("Cassa del cacciatore")
+        quest_label.text = "CONTRATTO COMPLETATO! +30 ORO • CASSA"
+        status_label.text = "NUOVO CONTRATTO DISPONIBILE"
+    else:
+        quest_label.text = "CONTRATTO: creature %d/3 • completati: %d" % [quest_progress, quest_completions]
         status_label.text = "NUOVA CREATURA INDIVIDUATA"
+    enemy_hp = 100.0
+    var spawn_side := -3.8 if monster_kills % 2 == 1 else 3.8
+    _create_enemy(Vector3(spawn_side, 0, -12.0 - float(monster_kills % 5) * 2.0))
     _refresh_inventory()
     _save_progress()
 
@@ -776,6 +784,8 @@ func _save_progress() -> void:
         "xp": xp,
         "gold_coins": gold_coins,
         "monster_kills": monster_kills,
+        "quest_progress": quest_progress,
+        "quest_completions": quest_completions,
         "hero_hp": hero_hp,
         "race": race_select.get_item_text(race_select.selected) if race_select else "Umano",
         "hero_class": class_select.get_item_text(class_select.selected) if class_select else "Guerriero",
@@ -803,6 +813,8 @@ func _load_progress() -> void:
     xp = int(parsed.get("xp", 0))
     gold_coins = int(parsed.get("gold_coins", 0))
     monster_kills = int(parsed.get("monster_kills", 0))
+    quest_progress = int(parsed.get("quest_progress", monster_kills % 3))
+    quest_completions = int(parsed.get("quest_completions", int(monster_kills / 3)))
     hero_hp = clampf(float(parsed.get("hero_hp", 100.0)), 1.0, 100.0)
     var saved_race := str(parsed.get("race", "Umano"))
     var saved_class := str(parsed.get("hero_class", "Guerriero"))
