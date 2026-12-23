@@ -23,3 +23,6 @@ Eternal Realms – Mistycall
 
 
 Prototipo 3D sperimentale: ramo `prototype-3d-reference`. Include telecamera in terza persona orientabile con trascinamento sul lato destro dello schermo, movimento relativo alla telecamera e toggle per il combattimento automatico. La versione 2D sul ramo `main` resta invariata.
+
+
+Combattimento automatico aggiornato: quando è attivo, il personaggio raggiunge autonomamente il nemico vicino e si orienta verso il bersaglio prima di attaccare.
