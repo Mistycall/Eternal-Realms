@@ -5,7 +5,7 @@ func _process(_delta: float) -> void:
     queue_redraw()
 
 func _draw() -> void:
-    var game := get_parent()
+    var game := get_parent().get_parent()
     if game == null or not game.get("menu_open"):
         return
     var s := get_viewport_rect().size
