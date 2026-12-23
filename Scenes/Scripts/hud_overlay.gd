@@ -37,7 +37,21 @@ func _draw() -> void:
             _inventory_panel(game, content_x, content_y, content_w)
         _:
             _skills_panel(game, content_x, content_y, content_w)
+    if int(game.get("menu_tab")) == 1:
+        _action_button(Rect2(s.x * 0.145, s.y * 0.59, s.x * 0.235, 48), "USA POZIONE", "#32664d")
+        _action_button(Rect2(s.x * 0.39, s.y * 0.59, s.x * 0.235, 48), "SPADA / EQUIP.", "#705638")
+        _action_button(Rect2(s.x * 0.635, s.y * 0.59, s.x * 0.22, 48), "COMPRA 15 ORO", "#315b83")
+    elif int(game.get("menu_tab")) == 2:
+        _action_button(Rect2(s.x * 0.30, s.y * 0.59, s.x * 0.40, 48), "ATTIVA COLPO ARCANO", "#315b83")
     _txt("TOCCA FUORI DAL PANNELLO PER CHIUDERE", Vector2(panel.position.x + 22, panel.end.y - 18), 10, Color("#8fa3a5"))
+
+func _action_button(r: Rect2, label: String, tint: String) -> void:
+    draw_rect(r, Color(tint), true, 10.0)
+    draw_rect(r, Color("#d8c18c"), false, 1.4)
+    var font := ThemeDB.fallback_font
+    var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+    draw_string(font, Vector2(r.position.x + (r.size.x - width) * 0.5, r.position.y + 30), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+
 
 func _character_panel(game: Node, x: float, y: float, w: float) -> void:
     var portrait := Rect2(x, y, 104, 132)
