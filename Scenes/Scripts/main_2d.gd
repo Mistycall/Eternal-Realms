@@ -207,8 +207,10 @@ func _use_skill() -> void:
         if enemy_hp <= 0.0:
             _defeat_enemy()
     else:
+        var healed := minf(22.0, player_max_hp - player_hp)
         player_hp = minf(player_max_hp, player_hp + 22.0)
-        _float_text("RIGENERAZIONE +22", Color(0.42, 1.0, 0.68))
+        _float_text("RIGENERAZIONE +%.0f" % healed, Color(0.42, 1.0, 0.68))
+        _save_progress()
 
 func _defeat_enemy() -> void:
     kills += 1
