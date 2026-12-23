@@ -18,6 +18,11 @@ var enemy_hp := 100.0
 var enemy_max_hp := 100.0
 var hero_hp := 100.0
 var enemy_attack_timer := 0.0
+var enemy_kind := "ghoul"
+var enemy_damage := 8.0
+var enemy_speed := 1.65
+var enemy_attack_range := 1.9
+var enemy_special_timer := 0.0
 var health_fill: ColorRect
 var attack_anim := 0.0
 var enemy_hp_fill: MeshInstance3D
@@ -234,6 +239,7 @@ func _enter_dungeon() -> void:
     if enemy_node and is_instance_valid(enemy_node):
         enemy_node.queue_free()
     enemy_hp = 250.0
+    enemy_kind = "guardian"
     _create_enemy(dungeon_arena_position + Vector3(0, 0, -5))
     enemy_node.scale = Vector3(1.7, 1.7, 1.7)
     status_label.text = "DUNGEON: CUSTODE DELLE ROVINE — BOSS"
@@ -353,29 +359,73 @@ func _create_player() -> void:
 
 func _create_enemy(pos: Vector3) -> void:
     enemy_max_hp = maxf(enemy_hp, 1.0)
+    if dungeon_active:
+        enemy_kind = "guardian"
+        enemy_damage = 16.0
+        enemy_speed = 1.35
+        enemy_attack_range = 2.35
+    else:
+        var variant := monster_kills % 3
+        if variant == 1:
+            enemy_kind = "brute"
+            enemy_hp = 145.0
+            enemy_max_hp = enemy_hp
+            enemy_damage = 13.0
+            enemy_speed = 1.15
+            enemy_attack_range = 2.0
+        elif variant == 2:
+            enemy_kind = "wraith"
+            enemy_hp = 85.0
+            enemy_max_hp = enemy_hp
+            enemy_damage = 6.0
+            enemy_speed = 2.45
+            enemy_attack_range = 1.8
+        else:
+            enemy_kind = "ghoul"
+            enemy_damage = 8.0
+            enemy_speed = 1.65
+            enemy_attack_range = 1.9
+    enemy_special_timer = 5.0
     var enemy := Node3D.new()
     enemy_node = enemy
     enemy.position = pos
     add_child(enemy)
     var body := CapsuleMesh.new()
-    body.radius = 0.38
-    body.height = 1.45
-    _add_mesh(enemy, body, _mat(Color(0.20, 0.12, 0.16), 0.6, 0.2), Vector3(0, 0.95, 0))
+    body.radius = 0.38 if enemy_kind != "brute" else 0.52
+    body.height = 1.45 if enemy_kind != "brute" else 1.75
+    var body_color := Color(0.20, 0.12, 0.16)
+    var head_color := Color(0.62, 0.58, 0.47)
+    if enemy_kind == "brute":
+        body_color = Color(0.34, 0.12, 0.07)
+        head_color = Color(0.72, 0.35, 0.18)
+    elif enemy_kind == "wraith":
+        body_color = Color(0.08, 0.24, 0.34)
+        head_color = Color(0.22, 0.75, 0.88)
+    elif enemy_kind == "guardian":
+        body_color = Color(0.22, 0.24, 0.32)
+        head_color = Color(0.78, 0.58, 0.18)
+    _add_mesh(enemy, body, _mat(body_color, 0.6, 0.2), Vector3(0, 0.95, 0))
     var skull := SphereMesh.new()
-    skull.radius = 0.28
+    skull.radius = 0.28 if enemy_kind != "brute" else 0.36
     skull.height = 0.48
-    _add_mesh(enemy, skull, _mat(Color(0.62, 0.58, 0.47)), Vector3(0, 1.9, 0))
+    var head_mat := _mat(head_color, 0.55, 0.25)
+    if enemy_kind == "wraith" or enemy_kind == "guardian":
+        head_mat.emission_enabled = true
+        head_mat.emission = head_color
+        head_mat.emission_energy_multiplier = 0.65
+    _add_mesh(enemy, skull, head_mat, Vector3(0, 1.9, 0))
     for side in [-1.0, 1.0]:
         var horn := PrismMesh.new()
         horn.size = Vector3(0.18, 0.55, 0.18)
-        var hn := _add_mesh(enemy, horn, _mat(Color(0.62, 0.58, 0.47)), Vector3(side * 0.2, 2.22, 0))
+        var hn := _add_mesh(enemy, horn, _mat(head_color), Vector3(side * 0.2, 2.22, 0))
         hn.rotation.z = side * -0.35
     var hp_back := BoxMesh.new()
     hp_back.size = Vector3(1.0, 0.09, 0.06)
     _add_mesh(enemy, hp_back, _mat(Color(0.08, 0.04, 0.04)), Vector3(0, 2.62, 0))
     var hp_front := BoxMesh.new()
     hp_front.size = Vector3(0.96, 0.055, 0.07)
-    enemy_hp_fill = _add_mesh(enemy, hp_front, _mat(Color(0.72, 0.08, 0.10), 0.45), Vector3(0, 2.62, -0.04))
+    var hp_color := Color(0.72, 0.08, 0.10) if enemy_kind != "wraith" else Color(0.05, 0.72, 0.9)
+    enemy_hp_fill = _add_mesh(enemy, hp_front, _mat(hp_color, 0.45), Vector3(0, 2.62, -0.04))
     enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
 
 func _create_merchant() -> void:
@@ -605,18 +655,31 @@ func _physics_process(delta: float) -> void:
         var distance := to_hero.length()
         if distance > 1.65 and distance < 15.0:
             var chase := Vector3(to_hero.x, 0, to_hero.z).normalized()
-            enemy_node.position += chase * delta * 1.65
+            enemy_node.position += chase * delta * enemy_speed
             if dungeon_active:
                 enemy_node.position.x = clampf(enemy_node.position.x, dungeon_arena_position.x - 9.0, dungeon_arena_position.x + 9.0)
                 enemy_node.position.z = clampf(enemy_node.position.z, dungeon_arena_position.z - 9.0, dungeon_arena_position.z + 9.0)
             enemy_node.rotation.y = atan2(chase.x, chase.z)
         enemy_attack_timer = maxf(0.0, enemy_attack_timer - delta)
-        if distance < 1.9 and enemy_attack_timer <= 0.0:
-            enemy_attack_timer = 1.5
-            hero_hp = maxf(0.0, hero_hp - maxf(1.0, 8.0 - armor_reduction))
+        enemy_special_timer = maxf(0.0, enemy_special_timer - delta)
+        if distance < enemy_attack_range and enemy_attack_timer <= 0.0:
+            enemy_attack_timer = 1.75 if enemy_kind == "brute" else 1.35
+            var incoming_damage := enemy_damage
+            if enemy_kind == "guardian" and enemy_special_timer <= 0.0:
+                incoming_damage = 24.0
+                enemy_special_timer = 6.0
+                status_label.text = "IL CUSTODE PREPARA UN COLPO DEVASTANTE!"
+            elif enemy_kind == "wraith":
+                incoming_damage = 5.0
+                hero_hp = minf(100.0, hero_hp + 3.0)
+                status_label.text = "SPIRITO: ASSALTO RAPIDO"
+            elif enemy_kind == "brute":
+                status_label.text = "BRUTO: COLPO PESANTE!"
+            else:
+                status_label.text = "ATTENZIONE! IL NEMICO TI ATTACCA"
+            hero_hp = maxf(0.0, hero_hp - maxf(1.0, incoming_damage - armor_reduction))
             if health_fill:
                 health_fill.size.x = 290.0 * hero_hp / 100.0
-            status_label.text = "ATTENZIONE! IL NEMICO TI ATTACCA"
             if hero_hp <= 0.0:
                 is_dead = true
                 status_label.text = "SEI STATO SCONFITTO"
