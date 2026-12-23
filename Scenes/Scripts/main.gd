@@ -378,9 +378,23 @@ func _create_player() -> void:
         var boot := _box(hero_visual, Vector3(0.32, 0.24, 0.42), leather, Vector3(side * 0.19, 0.16, -0.06))
     var cape := _box(hero_visual, Vector3(0.62, 0.85, 0.09), cape_mat, Vector3(0, 1.15, 0.30))
     cape.rotation.x = -0.12
-    sword_node = _box(hero_visual, Vector3(0.09, 0.95, 0.045), gold, Vector3(0.62, 1.18, -0.08))
+    var blade := BoxMesh.new()
+    blade.size = Vector3(0.075, 0.88, 0.035)
+    sword_node = _add_mesh(hero_visual, blade, _mat(Color(0.72, 0.82, 0.91), 0.18, 0.88), Vector3(0.62, 1.34, -0.08))
     sword_node.rotation.z = -0.24
-    _box(hero_visual, Vector3(0.38, 0.07, 0.10), leather, Vector3(0.62, 0.72, -0.08))
+    var sword_guard := BoxMesh.new()
+    sword_guard.size = Vector3(0.34, 0.075, 0.09)
+    var guard_node := _add_mesh(hero_visual, sword_guard, gold, Vector3(0.62, 0.88, -0.08))
+    guard_node.rotation.z = -0.24
+    var grip := CylinderMesh.new()
+    grip.top_radius = 0.045
+    grip.bottom_radius = 0.045
+    grip.height = 0.28
+    var grip_node := _add_mesh(hero_visual, grip, leather, Vector3(0.62, 0.70, -0.08))
+    grip_node.rotation.z = -0.24
+    var pommel := SphereMesh.new()
+    pommel.radius = 0.075
+    _add_mesh(hero_visual, pommel, gold, Vector3(0.62, 0.54, -0.08))
 
     camera_pivot = Node3D.new()
     camera_pivot.name = "CameraPivot"
