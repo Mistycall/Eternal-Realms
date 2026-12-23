@@ -355,6 +355,7 @@ func _draw() -> void:
     _draw_trees(size, camera_offset)
     _draw_crystals(size, camera_offset)
     _draw_landmarks(size, camera_offset)
+    _draw_forest_details(size, camera_offset)
 
     if enemy_hp > 0.0:
         _draw_enemy(center + enemy_pos - player_pos)
@@ -394,19 +395,25 @@ func _draw() -> void:
     # Comandi mobili: joystick sempre visibile e due pulsanti separati.
     var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
     var joystick_base := touch_origin if move_touch_id >= 0 else joy_center
-    draw_circle(joystick_base, JOYSTICK_RADIUS, Color(0.04, 0.07, 0.09, 0.62))
-    draw_arc(joystick_base, JOYSTICK_RADIUS, 0, TAU, 48, Color("#b7c4c0", 0.65), 3.0)
-    draw_circle(joystick_base + move_vector * 42.0, 28.0, Color("#d4c29b", 0.88))
+    draw_circle(joystick_base, JOYSTICK_RADIUS, Color("#233c35", 0.38))
+    draw_circle(joystick_base, JOYSTICK_RADIUS - 8.0, Color("#9bb49a", 0.10))
+    draw_arc(joystick_base, JOYSTICK_RADIUS, 0, TAU, 56, Color("#e1d3a6", 0.62), 3.0)
+    draw_arc(joystick_base, JOYSTICK_RADIUS - 17.0, 0, TAU, 56, Color("#d5e0c2", 0.22), 2.0)
+    draw_circle(joystick_base + move_vector * 42.0, 28.0, Color("#e1c995", 0.92))
+    draw_arc(joystick_base + move_vector * 42.0, 27.0, 0, TAU, 40, Color("#fff0c8", 0.85), 2.0)
     var attack_center := Vector2(size.x * 0.72, size.y * 0.84)
     draw_circle(attack_center, ATTACK_RADIUS, Color("#783b35", 0.92))
     draw_arc(attack_center, ATTACK_RADIUS, 0, TAU, 48, Color("#e6b987"), 3.0)
-    draw_string(ThemeDB.fallback_font, attack_center + Vector2(-28, 7), "ATTACCO", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+    draw_string(ThemeDB.fallback_font, attack_center + Vector2(-13, 12), "⚔", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color("#fff0d0"))
     var skill_center := Vector2(size.x * 0.89, size.y * 0.74)
     draw_circle(skill_center, SKILL_RADIUS, Color("#315b83", 0.94))
     draw_arc(skill_center, SKILL_RADIUS, 0, TAU, 48, Color("#a9d8ed"), 3.0)
-    draw_string(ThemeDB.fallback_font, skill_center + Vector2(-23, 5), "SKILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+    draw_string(ThemeDB.fallback_font, skill_center + Vector2(-12, 8), "✧", HORIZONTAL_ALIGNMENT_LEFT, -1, 27, Color("#e5f5ff"))
     if skill_timer > 0.0:
-        draw_string(ThemeDB.fallback_font, skill_center + Vector2(-12, 27), "%.0f" % skill_timer, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+        draw_arc(skill_center, SKILL_RADIUS - 5.0, -PI * 0.5, -PI * 0.5 + TAU * (skill_timer / 8.0), 40, Color("#d7edff"), 4.0)
+        draw_string(ThemeDB.fallback_font, skill_center + Vector2(-5, 37), "%.0f" % skill_timer, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+    if attack_timer > 0.0:
+        draw_arc(attack_center, ATTACK_RADIUS - 5.0, -PI * 0.5, -PI * 0.5 + TAU * (attack_timer / 0.42), 40, Color("#f3d9b3", 0.9), 4.0)
 
     if menu_open:
         var panel_rect := Rect2(size.x * 0.12, size.y * 0.20, size.x * 0.76, size.y * 0.60)
@@ -449,6 +456,36 @@ func _draw() -> void:
         draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.025, 0.72))
         draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.46), "EROE SCONFITTO", HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0c4a0"))
         draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.52), "TOCCA PER RIPROVARE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color.WHITE)
+
+func _draw_forest_details(size: Vector2, camera_offset: Vector2) -> void:
+    # Ciuffi, fiori, pietre e funghi danno varietà al terreno senza appesantire il rendering.
+    for i in range(54):
+        var seed := float(i)
+        var raw := Vector2(fposmod(seed * 173.0, 1180.0) - 590.0, fposmod(seed * 257.0, 1680.0) - 840.0)
+        var p := raw + camera_offset
+        if p.x < -24.0 or p.x > size.x + 24.0 or p.y < -24.0 or p.y > size.y + 24.0:
+            continue
+        if absf(raw.x) < 105.0:
+            continue
+        var tuft := 3.0 + fposmod(seed * 1.7, 4.0)
+        draw_line(p, p + Vector2(-tuft, -tuft * 1.8), Color("#a0ad73", 0.72), 1.5)
+        draw_line(p + Vector2(2, 1), p + Vector2(tuft, -tuft * 1.5), Color("#849b67", 0.72), 1.5)
+        if i % 4 == 0:
+            draw_circle(p + Vector2(4, -3), 3.0, Color("#e7d5a5"))
+            draw_circle(p + Vector2(7, -5), 1.6, Color("#fff0ce"))
+        elif i % 7 == 0:
+            draw_circle(p + Vector2(0, 0), 6.0, Color("#b77c55"))
+            draw_line(p, p + Vector2(0, -7), Color("#e2d5b3"), 2.0)
+    for i in range(18):
+        var seed := float(i)
+        var raw := Vector2(fposmod(seed * 311.0, 1120.0) - 560.0, fposmod(seed * 419.0, 1600.0) - 800.0)
+        var p := raw + camera_offset
+        if p.x < -35.0 or p.x > size.x + 35.0 or p.y < -35.0 or p.y > size.y + 35.0:
+            continue
+        var stone_size := 5.0 + fposmod(seed * 2.3, 7.0)
+        draw_circle(p + Vector2(2, 3), stone_size, Color("#343d34", 0.35))
+        draw_circle(p, stone_size, Color("#8b927d"))
+        draw_arc(p + Vector2(-1, -1), stone_size - 1.0, PI, TAU, 16, Color("#c0b99a", 0.65), 1.5)
 
 func _draw_path(size: Vector2, camera_offset: Vector2) -> void:
     var points := PackedVector2Array()
