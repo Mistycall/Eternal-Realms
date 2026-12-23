@@ -13,7 +13,7 @@ func _draw() -> void:
     var panel := Rect2(s.x * 0.075, s.y * 0.145, s.x * 0.85, s.y * 0.70)
     draw_rect(panel, Color("#101d27"), true, 24.0)
     draw_rect(Rect2(panel.position, Vector2(panel.size.x, 5)), Color("#d5b77b"), true, 3.0)
-    draw_rect(Rect2(panel.position + Vector2(8, 8), panel.size - Vector2(16, 16)), Color(0, 0, 0, 0), false, 18.0, 1.5, Color("#657b79"))
+    draw_rect(Rect2(panel.position + Vector2(8, 8), panel.size - Vector2(16, 16)), Color("#657b79"), false, 1.5)
     _txt("EROE", panel.position + Vector2(24, 43), 25, Color("#f4dfb2"))
     _txt("Le tue avventure", panel.position + Vector2(25, 66), 12, Color("#9fb3b0"))
     _txt("✦  %d" % int(game.get("gold")), panel.position + Vector2(panel.size.x - 112, 43), 17, Color("#f2d18a"))
