@@ -564,7 +564,7 @@ func _draw_trees(size: Vector2, camera_offset: Vector2) -> void:
                 var seed := float(row * 17 + column * 31 + int(side) * 13)
                 var world_y := float(row) * 142.0 + sin(seed * 1.73) * 28.0
                 var distance_from_road := 145.0 + float(column) * 145.0 + sin(seed * 2.17) * 34.0
-                var world_x := _path_curve_x(world_y) + side * distance_from_road
+                var world_x: float = _path_curve_x(world_y) + side * distance_from_road
                 var p := Vector2(world_x, world_y) + camera_offset + Vector2(0, 20)
                 if p.x < -100.0 or p.x > size.x + 100.0 or p.y < -110.0 or p.y > size.y + 110.0:
                     continue
