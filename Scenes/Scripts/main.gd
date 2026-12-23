@@ -101,11 +101,11 @@ func _unhandled_input(event: InputEvent) -> void:
             move_vector = Vector2.ZERO
 
     elif event is InputEventScreenDrag and event.index == move_touch_id:
-        var delta := event.position - touch_origin
-        move_vector = Vector2(
-            clampf(delta.x / 85.0, -1.0, 1.0),
-            clampf(delta.y / 85.0, -1.0, 1.0)
-        )
+        var drag_delta: Vector2 = event.position - touch_origin
+move_vector = Vector2(
+    clampf(drag_delta.x / 85.0, -1.0, 1.0),
+    clampf(drag_delta.y / 85.0, -1.0, 1.0)
+)
 
     elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
         _attack()
