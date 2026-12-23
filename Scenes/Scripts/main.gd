@@ -67,18 +67,39 @@ func _create_world() -> void:
     floor_body.position.y = -0.1
     var floor_shape := CollisionShape3D.new()
     var floor_box := BoxShape3D.new()
-    floor_box.size = Vector3(100, 0.2, 100)
+    floor_box.size = Vector3(220, 0.2, 220)
     floor_shape.shape = floor_box
     floor_body.add_child(floor_shape)
     add_child(floor_body)
 
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(100, 100)
+    plane.size = Vector2(220, 220)
     plane.subdivide_width = 32
     plane.subdivide_depth = 32
     ground.mesh = plane
-    ground.material_override = _mat(Color(0.20, 0.25, 0.17))
+    var terrain_shader := Shader.new()
+    terrain_shader.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+varying vec3 world_pos;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+    vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x),
+               mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y);
+}
+void vertex() { world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+    float n = noise(world_pos.xz * 0.18) * 0.55 + noise(world_pos.xz * 0.72) * 0.25 + noise(world_pos.xz * 2.8) * 0.12;
+    vec3 earth = mix(vec3(0.12,0.15,0.10), vec3(0.34,0.30,0.20), smoothstep(0.25,0.85,n));
+    ALBEDO = earth;
+    ROUGHNESS = 0.98;
+}
+"""
+    var terrain_material := ShaderMaterial.new()
+    terrain_material.shader = terrain_shader
+    ground.material_override = terrain_material
     ground.position.y = -0.12
     add_child(ground)
 
@@ -97,12 +118,18 @@ func _create_world() -> void:
         rock.height = rock.radius * 1.3
         var rn := _add_mesh(self, rock, _mat(Color(0.28, 0.27, 0.25)), Vector3(randf_range(-27, 27), 0.12, randf_range(-35, 25)))
         rn.scale = Vector3(randf_range(0.8, 1.8), randf_range(0.55, 1.0), randf_range(0.8, 1.5))
-    var crystal_mat := _mat(Color(0.08, 0.48, 0.78), 0.25, 0.3)
+    var crystal_mat := _mat(Color(0.08, 0.48, 0.78), 0.2, 0.35)
+    crystal_mat.emission_enabled = true
+    crystal_mat.emission = Color(0.02, 0.18, 0.42)
+    crystal_mat.emission_energy_multiplier = 0.8
     for p in [Vector3(-4.5, 0, -8), Vector3(5.5, 0, -23), Vector3(-9, 0, -25)]:
-        var crystal := PrismMesh.new()
-        crystal.size = Vector3(0.7, 2.0, 0.7)
+        var crystal := CylinderMesh.new()
+        crystal.top_radius = 0.025
+        crystal.bottom_radius = 0.42
+        crystal.height = 2.0
+        crystal.radial_segments = 6
         var cn := _add_mesh(self, crystal, crystal_mat, p + Vector3(0, 1, 0))
-        cn.rotation_degrees.y = randf_range(0, 60)
+        cn.rotation_degrees = Vector3(0, randf_range(0, 60), randf_range(-8, 8))
     _create_enemy(Vector3(3.8, 0, -12))
 
 func _create_tree(pos: Vector3, s: float) -> void:
@@ -117,9 +144,17 @@ func _create_tree(pos: Vector3, s: float) -> void:
     _add_mesh(tree, trunk, _mat(Color(0.20, 0.12, 0.07)), Vector3(0, 1.3, 0))
     for j in range(3):
         var crown := SphereMesh.new()
-        crown.radius = 1.1 - j * 0.12
-        crown.height = 2.0
-        _add_mesh(tree, crown, _mat(Color(0.09, 0.19, 0.12)), Vector3(randf_range(-0.2, 0.2), 2.7 + j * 0.45, 0))
+        crown.radius = 0.95 - j * 0.12
+        crown.height = 1.75
+        var leaf_color := Color(0.075 + j * 0.012, 0.16 + j * 0.018, 0.095 + j * 0.012)
+        var crown_node := _add_mesh(tree, crown, _mat(leaf_color), Vector3(randf_range(-0.35, 0.35), 2.55 + j * 0.43, randf_range(-0.25, 0.25)))
+        crown_node.scale = Vector3(randf_range(0.85, 1.25), randf_range(0.85, 1.15), randf_range(0.85, 1.2))
+    for k in range(3):
+        var small_crown := SphereMesh.new()
+        small_crown.radius = 0.72
+        small_crown.height = 1.35
+        var cluster := _add_mesh(tree, small_crown, _mat(Color(0.07, 0.15, 0.09)), Vector3(randf_range(-0.65, 0.65), randf_range(2.4, 3.8), randf_range(-0.55, 0.55)))
+        cluster.scale = Vector3(1.0, 0.9, 1.0)
 
 func _create_ruins() -> void:
     var stone := _mat(Color(0.35, 0.32, 0.29))
