@@ -181,8 +181,15 @@ func _input(event: InputEvent) -> void:
             move_vector = Vector2.ZERO
     elif event is InputEventScreenDrag and event.index == move_touch_id:
         var delta_pos: Vector2 = event.position - touch_origin
-        move_vector = (delta_pos / JOYSTICK_RADIUS).limit_length(1.0)
-        player_facing = move_vector.normalized() if move_vector.length() > 0.12 else player_facing
+        var raw_vector: Vector2 = delta_pos / JOYSTICK_RADIUS
+        var strength: float = raw_vector.length()
+        if strength <= 0.16:
+            move_vector = Vector2.ZERO
+        else:
+            var adjusted_strength: float = clampf((strength - 0.16) / 0.84, 0.0, 1.0)
+            move_vector = raw_vector.normalized() * adjusted_strength
+        if move_vector.length() > 0.12:
+            player_facing = move_vector.normalized()
 
 func _attack() -> void:
     if is_dead or attack_timer > 0.0:
@@ -358,9 +365,10 @@ func _draw() -> void:
 
     # Comandi mobili: joystick sempre visibile e due pulsanti separati.
     var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
-    draw_circle(joy_center, JOYSTICK_RADIUS, Color(0.04, 0.07, 0.09, 0.62))
-    draw_arc(joy_center, JOYSTICK_RADIUS, 0, TAU, 48, Color("#b7c4c0", 0.65), 3.0)
-    draw_circle(joy_center + move_vector * 42.0, 28.0, Color("#d4c29b", 0.88))
+    var joystick_base := touch_origin if move_touch_id >= 0 else joy_center
+    draw_circle(joystick_base, JOYSTICK_RADIUS, Color(0.04, 0.07, 0.09, 0.62))
+    draw_arc(joystick_base, JOYSTICK_RADIUS, 0, TAU, 48, Color("#b7c4c0", 0.65), 3.0)
+    draw_circle(joystick_base + move_vector * 42.0, 28.0, Color("#d4c29b", 0.88))
     var attack_center := Vector2(size.x * 0.72, size.y * 0.84)
     draw_circle(attack_center, ATTACK_RADIUS, Color("#783b35", 0.92))
     draw_arc(attack_center, ATTACK_RADIUS, 0, TAU, 48, Color("#e6b987"), 3.0)
