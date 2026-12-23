@@ -241,6 +241,8 @@ func _enter_dungeon() -> void:
     if enemy_node and is_instance_valid(enemy_node):
         enemy_node.queue_free()
     _spawn_dungeon_boss()
+    _save_progress()
+    status_label.text = "DUNGEON • PIANO %d/3" % dungeon_level
 
 
 func _spawn_dungeon_boss() -> void:
@@ -255,12 +257,15 @@ func _spawn_dungeon_boss() -> void:
 
 func _exit_dungeon() -> void:
     dungeon_active = false
+    dungeon_level = 0
     if enemy_node and is_instance_valid(enemy_node):
         enemy_node.queue_free()
     enemy_node = null
     hero.global_position = Vector3(0, 0.2, -20)
     status_label.text = "DUNGEON COMPLETATO! RICOMPENSA OTTENUTA"
     quest_label.text = "CONTRATTO: creature %d/3 • completati: %d" % [quest_progress, quest_completions]
+    _save_progress()
+    status_label.text = "DUNGEON COMPLETATO! RICOMPENSA OTTENUTA"
 
 func _create_tree(pos: Vector3, s: float) -> void:
     var tree := Node3D.new()
@@ -616,8 +621,6 @@ func _physics_process(delta: float) -> void:
     if not dungeon_active and hero.global_position.distance_to(Vector3(0, 0, -25)) < 3.0 and dungeon_notice_cooldown <= 0.0:
         dungeon_notice_cooldown = 3.0
         _enter_dungeon()
-    if dungeon_active and hero.global_position.distance_to(dungeon_arena_position + Vector3(0, 0, 8.5)) < 2.0:
-        _exit_dungeon()
     if dungeon_active:
         hero.global_position.x = clampf(hero.global_position.x, dungeon_arena_position.x - 9.5, dungeon_arena_position.x + 9.5)
         hero.global_position.z = clampf(hero.global_position.z, dungeon_arena_position.z - 9.5, dungeon_arena_position.z + 9.5)
@@ -872,6 +875,7 @@ func _save_progress() -> void:
         "quest_progress": quest_progress,
         "quest_completions": quest_completions,
         "dungeon_level": dungeon_level,
+        "dungeon_active": dungeon_active,
         "hero_hp": hero_hp,
         "race": race_select.get_item_text(race_select.selected) if race_select else "Umano",
         "hero_class": class_select.get_item_text(class_select.selected) if class_select else "Guerriero",
@@ -902,6 +906,11 @@ func _load_progress() -> void:
     quest_progress = int(parsed.get("quest_progress", monster_kills % 3))
     quest_completions = int(parsed.get("quest_completions", int(monster_kills / 3)))
     dungeon_level = int(parsed.get("dungeon_level", 0))
+    var resume_dungeon := bool(parsed.get("dungeon_active", false)) and dungeon_level > 0
+    if resume_dungeon:
+        dungeon_level = clampi(dungeon_level, 1, 3)
+    else:
+        dungeon_level = 0
     hero_hp = clampf(float(parsed.get("hero_hp", 100.0)), 1.0, 100.0)
     var saved_race := str(parsed.get("race", "Umano"))
     var saved_class := str(parsed.get("hero_class", "Guerriero"))
@@ -924,7 +933,17 @@ func _load_progress() -> void:
     xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
     quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
     _refresh_inventory()
-    status_label.text = "PROGRESSI RIPRISTINATI"
+    if resume_dungeon:
+        dungeon_active = true
+        hero.global_position = dungeon_arena_position + Vector3(0, 0.2, 6)
+        if enemy_node and is_instance_valid(enemy_node):
+            enemy_node.queue_free()
+        enemy_node = null
+        _spawn_dungeon_boss()
+        status_label.text = "DUNGEON RIPRESO • PIANO %d/3" % dungeon_level
+    else:
+        dungeon_active = false
+        status_label.text = "PROGRESSI RIPRISTINATI"
 
 func _apply_equipment_stats() -> void:
     weapon_bonus = 0.0
@@ -1074,6 +1093,8 @@ func _toggle_inventory() -> void:
 func _restart_game() -> void:
     hero_hp = 100.0
     enemy_hp = 100.0
+    dungeon_active = false
+    dungeon_level = 0
     is_dead = false
     if health_fill:
         health_fill.size.x = 290.0
