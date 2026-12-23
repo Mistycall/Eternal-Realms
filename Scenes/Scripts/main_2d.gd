@@ -92,10 +92,11 @@ func _process(delta: float) -> void:
         if Input.is_action_just_pressed("ui_accept"):
             _restart()
 
-    if Input.is_action_just_pressed("ui_select"):
-        _attack()
-    if Input.is_action_just_pressed("ui_focus_next"):
-        _use_skill()
+    if not menu_open and not is_dead:
+        if Input.is_action_just_pressed("ui_select"):
+            _attack()
+        if Input.is_action_just_pressed("ui_focus_next"):
+            _use_skill()
 
     queue_redraw()
 
@@ -294,6 +295,7 @@ func _draw() -> void:
     _draw_path(size, camera_offset)
     _draw_trees(size, camera_offset)
     _draw_crystals(size, camera_offset)
+    _draw_landmarks(size, camera_offset)
 
     if enemy_hp > 0.0:
         _draw_enemy(center + enemy_pos - player_pos)
@@ -398,6 +400,27 @@ func _draw_crystals(size: Vector2, camera_offset: Vector2) -> void:
         draw_colored_polygon(gem, Color("#36a9c5"))
         draw_line(p + Vector2(0, -18), p + Vector2(0, 20), Color("#a7f0ee"), 3.0)
 
+func _draw_landmarks(size: Vector2, camera_offset: Vector2) -> void:
+    # Piccoli punti di interesse per spezzare la ripetizione della radura.
+    var shrine := Vector2(520, -360) + camera_offset
+    if shrine.x > -100 and shrine.x < size.x + 100 and shrine.y > -100 and shrine.y < size.y + 100:
+        draw_circle(shrine + Vector2(0, 12), 42, Color(0.01, 0.02, 0.02, 0.35))
+        draw_circle(shrine, 34, Color("#514b48"))
+        draw_circle(shrine, 25, Color("#777064"))
+        draw_arc(shrine, 30, 0, TAU, 48, Color("#b99b6a"), 4.0)
+        draw_circle(shrine + Vector2(0, -7), 8 + sin(world_clock * 2.2) * 2.0, Color("#79d6d2", 0.85))
+    var camp := Vector2(-510, 420) + camera_offset
+    if camp.x > -100 and camp.x < size.x + 100 and camp.y > -100 and camp.y < size.y + 100:
+        draw_circle(camp + Vector2(0, 9), 28, Color(0.01, 0.02, 0.02, 0.35))
+        for i in range(7):
+            var a := TAU * float(i) / 7.0
+            draw_circle(camp + Vector2(cos(a), sin(a)) * 20.0, 5.0, Color("#77736a"))
+        draw_line(camp + Vector2(-12, 4), camp + Vector2(12, -4), Color("#70472e"), 6.0)
+        draw_line(camp + Vector2(-10, -5), camp + Vector2(11, 6), Color("#875334"), 5.0)
+        var flame := 0.75 + sin(world_clock * 12.0) * 0.18
+        draw_circle(camp + Vector2(0, -5), 10.0 * flame, Color("#e47a36", 0.9))
+        draw_circle(camp + Vector2(0, -7), 5.0 * flame, Color("#ffd27a", 0.95))
+
 func _draw_player(p: Vector2) -> void:
     var bob := sin(world_clock * 7.0) * 2.0
     draw_circle(p + Vector2(0, 25), 27, Color(0.02, 0.03, 0.03, 0.48))
@@ -419,8 +442,11 @@ func _draw_player(p: Vector2) -> void:
         swing = (1.0 - attack_anim_timer / 0.24) * 1.35 - 0.55
     var blade_dir := player_facing.rotated(swing)
     var blade_end := p + blade_dir * (43.0 if attack_anim_timer <= 0.0 else 65.0) + Vector2(0, -4)
-    draw_line(p + blade_dir * 12.0, blade_end, Color("#e3e7e5"), 6.0)
-    draw_line(p + blade_dir * 12.0, blade_end, Color("#9fc7d6"), 2.5)
+    draw_line(p + blade_dir * 12.0, blade_end, Color("#6c4930"), 9.0)
+    draw_line(p + blade_dir * 12.0, blade_end, Color("#e3e7e5") if not sword_equipped else Color("#f0c86c"), 5.0)
+    draw_line(p + blade_dir * 12.0, blade_end, Color("#9fc7d6"), 1.8)
+    draw_circle(p + Vector2(-14, 8 + bob), 5.0, Color("#b58a54"))
+    draw_circle(p + Vector2(14, 8 + bob), 5.0, Color("#b58a54"))
     if attack_anim_timer > 0.0:
         draw_arc(p + player_facing * 30.0, 37.0, player_facing.angle() - 0.8, player_facing.angle() + 0.8, 24, Color("#f6dfaa", 0.9), 4.0)
     draw_circle(p + Vector2(-5, -21 + bob), 2.0, Color("#2a211d"))
@@ -429,6 +455,8 @@ func _draw_player(p: Vector2) -> void:
         draw_arc(p, 31.0, 0, TAU, 36, Color("#ff766e", 0.9), 4.0)
 
 func _draw_enemy(p: Vector2) -> void:
+    var enemy_bob := sin(world_clock * 5.5) * 1.8
+    p += Vector2(0, enemy_bob)
     draw_circle(p + Vector2(0, 23), 25, Color(0.01, 0.015, 0.02, 0.45))
     draw_colored_polygon(PackedVector2Array([p + Vector2(-20, -8), p + Vector2(0, -22), p + Vector2(20, -8), p + Vector2(17, 24), p + Vector2(-17, 24)]), Color("#4b343d"))
     draw_circle(p + Vector2(0, -19), 13, Color("#9a7771") if enemy_hit_flash <= 0.0 else Color("#f2c5ad"))
