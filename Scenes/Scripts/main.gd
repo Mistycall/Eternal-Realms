@@ -15,6 +15,7 @@ var right_leg: MeshInstance3D
 var sword_node: MeshInstance3D
 var enemy_node: Node3D
 var enemy_hp := 100.0
+var enemy_max_hp := 100.0
 var hero_hp := 100.0
 var enemy_attack_timer := 0.0
 var health_fill: ColorRect
@@ -342,6 +343,7 @@ func _create_player() -> void:
     hero.add_child(camera)
 
 func _create_enemy(pos: Vector3) -> void:
+    enemy_max_hp = maxf(enemy_hp, 1.0)
     var enemy := Node3D.new()
     enemy_node = enemy
     enemy.position = pos
@@ -365,6 +367,7 @@ func _create_enemy(pos: Vector3) -> void:
     var hp_front := BoxMesh.new()
     hp_front.size = Vector3(0.96, 0.055, 0.07)
     enemy_hp_fill = _add_mesh(enemy, hp_front, _mat(Color(0.72, 0.08, 0.10), 0.45), Vector3(0, 2.62, -0.04))
+    enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
 
 func _create_hud() -> void:
     var layer := CanvasLayer.new()
@@ -543,6 +546,9 @@ func _physics_process(delta: float) -> void:
         if distance > 1.65 and distance < 15.0:
             var chase := Vector3(to_hero.x, 0, to_hero.z).normalized()
             enemy_node.position += chase * delta * 1.65
+            if dungeon_active:
+                enemy_node.position.x = clampf(enemy_node.position.x, dungeon_arena_position.x - 9.0, dungeon_arena_position.x + 9.0)
+                enemy_node.position.z = clampf(enemy_node.position.z, dungeon_arena_position.z - 9.0, dungeon_arena_position.z + 9.0)
             enemy_node.rotation.y = atan2(chase.x, chase.z)
         enemy_attack_timer = maxf(0.0, enemy_attack_timer - delta)
         if distance < 1.9 and enemy_attack_timer <= 0.0:
@@ -556,7 +562,7 @@ func _physics_process(delta: float) -> void:
                 status_label.text = "SEI STATO SCONFITTO"
                 restart_button.visible = true
         if enemy_hp_fill:
-            enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
+            enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
         if enemy_hp <= 0.0:
             enemy_node.queue_free()
             enemy_node = null
@@ -671,7 +677,7 @@ func _use_special_ability() -> void:
     if health_fill:
         health_fill.size.x = 290.0 * hero_hp / 100.0
     if enemy_hp_fill and enemy_node and is_instance_valid(enemy_node):
-        enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
+        enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
     if enemy_node and is_instance_valid(enemy_node) and enemy_hp <= 0.0:
         enemy_node.queue_free()
         enemy_node = null
@@ -792,7 +798,7 @@ func _attack() -> void:
     if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 3.2:
         enemy_hp = maxf(0.0, enemy_hp - hero_damage)
         if enemy_hp_fill:
-            enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
+            enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
         if enemy_hp <= 0.0:
             status_label.text = "NEMICO SCONFITTO!"
     var base_rotation := hero_visual.rotation.y
