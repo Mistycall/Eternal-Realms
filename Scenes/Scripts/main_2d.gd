@@ -38,6 +38,8 @@ const SKILL_RADIUS := 48.0
 func _ready() -> void:
     get_viewport().size_changed.connect(queue_redraw)
     set_process(true)
+    _load_progress()
+    _spawn_enemy()
     queue_redraw()
 
 func _process(delta: float) -> void:
@@ -84,30 +86,31 @@ func _process(delta: float) -> void:
     queue_redraw()
 
 func _input(event: InputEvent) -> void:
+    var size := get_viewport_rect().size
+    var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
+    var attack_center := Vector2(size.x * 0.72, size.y * 0.84)
+    var skill_center := Vector2(size.x * 0.89, size.y * 0.74)
+
     if event is InputEventScreenTouch:
-        var size := get_viewport_rect().size
         if event.pressed:
-            if event.position.y > size.y * 0.62 and event.position.x < size.x * 0.48:
+            if is_dead:
+                _restart()
+                return
+            if event.position.distance_to(skill_center) <= SKILL_RADIUS * 1.55:
+                _use_skill()
+            elif event.position.distance_to(attack_center) <= ATTACK_RADIUS * 1.5:
+                _attack()
+            elif event.position.x < size.x * 0.46 and event.position.y > size.y * 0.52:
                 move_touch_id = event.index
                 touch_origin = event.position
                 move_vector = Vector2.ZERO
-            elif event.position.y > size.y * 0.62 and event.position.x > size.x * 0.80:
-                _use_skill()
-            elif event.position.y > size.y * 0.62 and event.position.x > size.x * 0.57:
-                _attack()
-            elif is_dead and event.position.y > size.y * 0.42:
-                _restart()
         elif event.index == move_touch_id:
             move_touch_id = -1
             move_vector = Vector2.ZERO
     elif event is InputEventScreenDrag and event.index == move_touch_id:
         var delta_pos: Vector2 = event.position - touch_origin
-        move_vector = Vector2(
-            clampf(delta_pos.x / JOYSTICK_RADIUS, -1.0, 1.0),
-            clampf(delta_pos.y / JOYSTICK_RADIUS, -1.0, 1.0)
-        )
-        if move_vector.length() > 1.0:
-            move_vector = move_vector.normalized()
+        move_vector = (delta_pos / JOYSTICK_RADIUS).limit_length(1.0)
+        player_facing = move_vector.normalized() if move_vector.length() > 0.12 else player_facing
 
 func _attack() -> void:
     if is_dead or attack_timer > 0.0:
@@ -148,18 +151,20 @@ func _defeat_enemy() -> void:
         player_max_hp += 5.0
         player_hp = player_max_hp
         floating_text = "LIVELLO %d!" % level
+        _save_progress()
     if quest_progress >= 3:
         quest_progress = 0
         quest_completions += 1
         gold += 30
         floating_text = "CONTRATTO COMPLETATO  +30 ORO"
     spawn_timer = 1.5
+    _save_progress()
 
 func _spawn_enemy() -> void:
     var angle := randf() * TAU
     enemy_pos = player_pos + Vector2(cos(angle), sin(angle)) * 300.0
-    enemy_hp = enemy_max_hp + float(kills % 3) * 25.0
-    enemy_max_hp = enemy_hp
+    enemy_max_hp = 100.0 + float(kills % 3) * 25.0
+    enemy_hp = enemy_max_hp
     enemy_speed = 78.0 + float(kills % 3) * 9.0
     enemy_attack_timer = 0.7
 
@@ -173,9 +178,44 @@ var floating_color := Color.WHITE
 func _restart() -> void:
     player_hp = player_max_hp
     is_dead = false
-    enemy_hp = enemy_max_hp
     player_pos = Vector2.ZERO
+    enemy_attack_timer = 0.7
     _spawn_enemy()
+    _save_progress()
+
+func _save_progress() -> void:
+    var data := {
+        "level": level,
+        "xp": xp,
+        "gold": gold,
+        "kills": kills,
+        "quest_progress": quest_progress,
+        "quest_completions": quest_completions,
+        "player_hp": player_hp,
+        "player_max_hp": player_max_hp
+    }
+    var file := FileAccess.open("user://eternal_realms_2d_save.json", FileAccess.WRITE)
+    if file != null:
+        file.store_string(JSON.stringify(data))
+        file.close()
+
+func _load_progress() -> void:
+    if not FileAccess.file_exists("user://eternal_realms_2d_save.json"):
+        return
+    var file := FileAccess.open("user://eternal_realms_2d_save.json", FileAccess.READ)
+    if file == null:
+        return
+    var data = JSON.parse_string(file.get_as_text())
+    file.close()
+    if data is Dictionary:
+        level = int(data.get("level", 1))
+        xp = int(data.get("xp", 0))
+        gold = int(data.get("gold", 0))
+        kills = int(data.get("kills", 0))
+        quest_progress = int(data.get("quest_progress", 0))
+        quest_completions = int(data.get("quest_completions", 0))
+        player_max_hp = float(data.get("player_max_hp", 100.0))
+        player_hp = clampf(float(data.get("player_hp", player_max_hp)), 1.0, player_max_hp)
 
 func _draw() -> void:
     var size := get_viewport_rect().size
