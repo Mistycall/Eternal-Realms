@@ -117,7 +117,7 @@ func _input(event: InputEvent) -> void:
 
     if event is InputEventScreenTouch:
         if event.pressed:
-            var menu_button := Rect2(size.x * 0.81, 16, size.x * 0.17, 42)
+            var menu_button := Rect2(18, 142, 52, 46)
             if menu_open:
                 var panel := Rect2(size.x * 0.12, size.y * 0.20, size.x * 0.76, size.y * 0.60)
                 if not panel.has_point(event.position):
@@ -360,16 +360,37 @@ func _draw() -> void:
         _draw_enemy(center + enemy_pos - player_pos)
     _draw_player(center)
 
-    # HUD superiore.
-    draw_rect(Rect2(18, 18, size.x - 36, 112), Color(0.035, 0.055, 0.075, 0.92), true, 18.0)
-    draw_string(ThemeDB.fallback_font, Vector2(34, 48), "ETERNAL REALMS", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#f0d7a0"))
-    draw_string(ThemeDB.fallback_font, Vector2(34, 76), "LIVELLO %d   •   %d XP   •   %d ORO" % [level, xp, gold], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d8e0e5"))
-    draw_rect(Rect2(34, 91, size.x - 68, 13), Color("#3b252b"), true, 6.0)
-    draw_rect(Rect2(34, 91, (size.x - 68) * player_hp / player_max_hp, 13), Color("#c94b55"), true, 6.0)
-    draw_string(ThemeDB.fallback_font, Vector2(34, 123), "CONTRATTO  %d/3   •   COMPLETATI %d" % [quest_progress, quest_completions], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#c5d0c8"))
-    draw_rect(Rect2(size.x * 0.81, 16, size.x * 0.17, 42), Color("#263d4c", 0.96), true, 10.0)
-    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.835, 43), "MENU", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f0d7a0"))
-
+    # HUD fantasy compatto: ritratto, progressione, risorse e minimappa.
+    draw_circle(Vector2(62, 66), 48, Color("#24352f", 0.96))
+    draw_arc(Vector2(62, 66), 47, 0, TAU, 56, Color("#d9c18a"), 4.0)
+    draw_circle(Vector2(62, 62), 35, Color("#718c79"))
+    draw_circle(Vector2(62, 56), 20, Color("#d6b18b"))
+    draw_arc(Vector2(62, 54), 21, PI, TAU, 28, Color("#e8d6a8"), 7.0)
+    draw_string(ThemeDB.fallback_font, Vector2(118, 43), "AVVENTURIERO", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f3e5bd"))
+    draw_string(ThemeDB.fallback_font, Vector2(118, 65), "LIV. %d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#fff1c9"))
+    draw_rect(Rect2(118, 75, 142, 11), Color("#392d32"), true, 5.0)
+    draw_rect(Rect2(119, 76, 140.0 * player_hp / player_max_hp, 9), Color("#d66b65"), true, 4.0)
+    draw_rect(Rect2(118, 91, 142, 7), Color("#26394a"), true, 4.0)
+    draw_rect(Rect2(119, 92, 140.0 * float(xp) / 100.0, 5), Color("#e6c46f"), true, 3.0)
+    draw_string(ThemeDB.fallback_font, Vector2(118, 117), "%d / %d PV" % [int(player_hp), int(player_max_hp)], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#f0ddd0"))
+    draw_circle(Vector2(size.x - 42, 91), 69, Color("#263c4b", 0.96))
+    draw_circle(Vector2(size.x - 42, 91), 64, Color("#527b68"))
+    _draw_minimap(Vector2(size.x - 42, 91), 59.0)
+    draw_arc(Vector2(size.x - 42, 91), 69, 0, TAU, 64, Color("#d7c18b"), 4.0)
+    draw_circle(Vector2(size.x * 0.54, 35), 19, Color("#6a4b39"))
+    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 - 7, 41), "✦", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffe4a0"))
+    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 + 20, 40), "%d" % gold, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f5e3b2"))
+    draw_circle(Vector2(size.x * 0.54, 76), 17, Color("#344c54"))
+    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 - 6, 82), "✚", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#9fe4c0"))
+    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 + 20, 81), "%d" % potion_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e5f0d8"))
+    draw_rect(Rect2(18, 142, 52, 46), Color("#344b43", 0.94), true, 14.0)
+    draw_arc(Rect2(18, 142, 52, 46).get_center(), 22, 0, TAU, 40, Color("#d8c18c"), 2.0)
+    draw_string(ThemeDB.fallback_font, Vector2(34, 173), "☰", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#f4e4bd"))
+    # Obiettivo e valuta nella fascia inferiore sinistra.
+    draw_rect(Rect2(18, size.y - 178, 232, 66), Color("#263c34", 0.88), true, 13.0)
+    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 151), "CONTRATTO DI CACCIA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0d59a"))
+    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 128), "Sconfiggi nemici  %d/3" % quest_progress, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e5eee0"))
+    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 91), "Oro: %d   •   Pozioni: %d" % [gold, potion_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0d59a"))
     # Comandi mobili: joystick sempre visibile e due pulsanti separati.
     var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
     var joystick_base := touch_origin if move_touch_id >= 0 else joy_center
