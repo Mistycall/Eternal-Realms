@@ -4,6 +4,14 @@ var hero: CharacterBody3D
 var hero_visual: Node3D
 var status_label: Label
 var move_touch_id := -1
+var camera_touch_id := -1
+var camera_touch_last := Vector2.ZERO
+var camera_pivot: Node3D
+var camera_yaw := 0.0
+var camera_pitch := -0.28
+var auto_combat := false
+var auto_attack_timer := 0.0
+var auto_button: Button
 var move_vector := Vector2.ZERO
 var touch_origin := Vector2.ZERO
 var attack_cooldown := 0.0
@@ -363,12 +371,16 @@ func _create_player() -> void:
     sword_node.rotation.z = -0.24
     _box(hero_visual, Vector3(0.38, 0.07, 0.10), leather, Vector3(0.62, 0.72, -0.08))
 
+    camera_pivot = Node3D.new()
+    camera_pivot.name = "CameraPivot"
+    camera_pivot.position = Vector3(0, 1.25, 0)
+    hero.add_child(camera_pivot)
     var camera := Camera3D.new()
-    camera.position = Vector3(0, 5.0, 8.8)
-    camera.rotation_degrees = Vector3(-25, 0, 0)
+    camera.position = Vector3(0, 4.7, 8.2)
+    camera.rotation_degrees = Vector3(-24, 0, 0)
     camera.current = true
-    camera.fov = 68
-    hero.add_child(camera)
+    camera.fov = 64
+    camera_pivot.add_child(camera)
 
 func _create_enemy(pos: Vector3) -> void:
     enemy_max_hp = maxf(enemy_hp, 1.0)
@@ -499,6 +511,13 @@ func _create_hud() -> void:
     special_button.add_theme_font_size_override("font_size", 20)
     special_button.pressed.connect(_use_special_ability)
     layer.add_child(special_button)
+    auto_button = Button.new()
+    auto_button.text = "AUTO: OFF"
+    auto_button.position = Vector2(380, 990)
+    auto_button.size = Vector2(160, 64)
+    auto_button.add_theme_font_size_override("font_size", 17)
+    auto_button.pressed.connect(_toggle_auto_combat)
+    layer.add_child(auto_button)
     quest_label = Label.new()
     quest_label.text = "CONTRATTO: creature %d/3 • completati: %d" % [quest_progress, quest_completions]
     quest_label.position = Vector2(14, 136)
@@ -598,20 +617,42 @@ func _create_hud() -> void:
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         if event.pressed:
-            if event.position.x < get_viewport().get_visible_rect().size.x * 0.55:
+            var screen_width := get_viewport().get_visible_rect().size.x
+            if event.position.x < screen_width * 0.48:
                 move_touch_id = event.index
                 touch_origin = event.position
                 move_vector = Vector2.ZERO
             else:
-                _attack()
-        elif event.index == move_touch_id:
-            move_touch_id = -1
-            move_vector = Vector2.ZERO
-    elif event is InputEventScreenDrag and event.index == move_touch_id:
-        var d: Vector2 = event.position - touch_origin
-        move_vector = Vector2(clampf(d.x / 85.0, -1.0, 1.0), clampf(d.y / 85.0, -1.0, 1.0))
+                camera_touch_id = event.index
+                camera_touch_last = event.position
+        else:
+            if event.index == move_touch_id:
+                move_touch_id = -1
+                move_vector = Vector2.ZERO
+            if event.index == camera_touch_id:
+                camera_touch_id = -1
+    elif event is InputEventScreenDrag:
+        if event.index == move_touch_id:
+            var d: Vector2 = event.position - touch_origin
+            move_vector = Vector2(clampf(d.x / 85.0, -1.0, 1.0), clampf(d.y / 85.0, -1.0, 1.0))
+        elif event.index == camera_touch_id:
+            var look_delta: Vector2 = event.position - camera_touch_last
+            camera_touch_last = event.position
+            camera_yaw -= look_delta.x * 0.006
+            camera_pitch = clampf(camera_pitch - look_delta.y * 0.0035, -0.52, -0.12)
+            if camera_pivot:
+                camera_pivot.rotation.y = camera_yaw
+                var cam := camera_pivot.get_child(0) as Camera3D
+                if cam:
+                    cam.rotation.x = camera_pitch
     elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
         _attack()
+
+func _toggle_auto_combat() -> void:
+    auto_combat = not auto_combat
+    if auto_button:
+        auto_button.text = "AUTO: ON" if auto_combat else "AUTO: OFF"
+    status_label.text = "COMBATTIMENTO AUTOMATICO ATTIVO" if auto_combat else "COMBATTIMENTO MANUALE"
 
 func _physics_process(delta: float) -> void:
     if is_dead:
@@ -632,7 +673,7 @@ func _physics_process(delta: float) -> void:
     var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
     if move_touch_id >= 0:
         input_dir = move_vector
-    var direction := Vector3(input_dir.x, 0, input_dir.y)
+    var direction := Basis(Vector3.UP, camera_yaw) * Vector3(input_dir.x, 0, input_dir.y)
     if direction.length() > 0.08:
         direction = direction.normalized()
         hero.velocity.x = direction.x * hero_speed
@@ -653,6 +694,11 @@ func _physics_process(delta: float) -> void:
         right_leg.rotation.x = 0.0
     hero.velocity.y -= 20.0 * delta
     hero.move_and_slide()
+
+    auto_attack_timer = maxf(0.0, auto_attack_timer - delta)
+    if auto_combat and enemy_node and is_instance_valid(enemy_node) and auto_attack_timer <= 0.0 and hero.global_position.distance_to(enemy_node.global_position) <= 3.2:
+        _attack()
+        auto_attack_timer = 0.65
 
     if attack_anim > 0.0:
         attack_anim = maxf(0.0, attack_anim - delta)
