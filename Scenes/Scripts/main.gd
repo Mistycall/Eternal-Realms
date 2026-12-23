@@ -1202,6 +1202,21 @@ func _restart_game() -> void:
     hero.global_position = Vector3(0, 0.16, 5)
     hero.velocity = Vector3.ZERO
 
+func _spawn_hit_effect(world_position: Vector3) -> void:
+    var spark_mesh := SphereMesh.new()
+    spark_mesh.radius = 0.16
+    spark_mesh.height = 0.32
+    var spark_material := _mat(Color(1.0, 0.42, 0.08), 0.25, 0.15)
+    spark_material.emission_enabled = true
+    spark_material.emission = Color(1.0, 0.16, 0.025)
+    spark_material.emission_energy_multiplier = 2.5
+    var spark := _add_mesh(self, spark_mesh, spark_material, world_position)
+    spark.scale = Vector3(0.35, 0.35, 0.35)
+    var effect_tween := create_tween()
+    effect_tween.tween_property(spark, "scale", Vector3(2.0, 2.0, 2.0), 0.16)
+    effect_tween.tween_callback(spark.queue_free)
+
+
 func _attack() -> void:
     if is_dead:
         return
@@ -1212,6 +1227,10 @@ func _attack() -> void:
     status_label.text = "ETERNAL REALMS  •  ATTACCO!"
     if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 3.2:
         enemy_hp = maxf(0.0, enemy_hp - hero_damage)
+        _spawn_hit_effect(enemy_node.global_position + Vector3(0, 1.05, 0))
+        var hit_tween := enemy_node.create_tween()
+        hit_tween.tween_property(enemy_node, "scale", Vector3(1.13, 0.92, 1.13), 0.07)
+        hit_tween.tween_property(enemy_node, "scale", Vector3.ONE, 0.12)
         if enemy_hp_fill:
             enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
         if enemy_hp <= 0.0:
