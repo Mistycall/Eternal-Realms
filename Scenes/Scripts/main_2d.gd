@@ -38,6 +38,7 @@ var menu_open := false
 var menu_tab := 0
 var potion_count := 3
 var sword_equipped := false
+var sword_owned := false
 
 const JOYSTICK_RADIUS := 76.0
 const ATTACK_RADIUS := 58.0
@@ -125,14 +126,31 @@ func _input(event: InputEvent) -> void:
                         menu_tab = 2
                 elif event.position.y > size.y * 0.58 and event.position.y < size.y * 0.72:
                     if menu_tab == 1:
-                        if event.position.x < size.x * 0.50:
+                        if event.position.x < size.x * 0.39:
                             if potion_count > 0 and player_hp < player_max_hp:
                                 potion_count -= 1
                                 player_hp = minf(player_max_hp, player_hp + 45.0)
-                                _save_progress()
                                 _float_text("POZIONE +45 VITA", Color("#72e6a1"))
+                            else:
+                                _float_text("NESSUNA POZIONE O VITA PIENA", Color("#e6c58d"))
+                        elif event.position.x < size.x * 0.63:
+                            if not sword_owned and gold >= 60:
+                                gold -= 60
+                                sword_owned = true
+                                sword_equipped = true
+                                _float_text("SPADA D'ACCIAIO ACQUISTATA", Color("#f0c86c"))
+                            elif sword_owned:
+                                sword_equipped = not sword_equipped
+                                _float_text("SPADA EQUIPAGGIATA" if sword_equipped else "SPADA RIPOSTA", Color("#f0c86c"))
+                            else:
+                                _float_text("SERVONO 60 MONETE", Color("#e6a0a0"))
                         else:
-                            sword_equipped = not sword_equipped
+                            if gold >= 15:
+                                gold -= 15
+                                potion_count += 1
+                                _float_text("POZIONE ACQUISTATA", Color("#72e6a1"))
+                            else:
+                                _float_text("SERVONO 15 MONETE", Color("#e6a0a0"))
                     elif menu_tab == 2:
                         skill_timer = 0.0
                     _save_progress()
@@ -247,7 +265,8 @@ func _save_progress() -> void:
         "player_hp": player_hp,
         "player_max_hp": player_max_hp,
         "potion_count": potion_count,
-        "sword_equipped": sword_equipped
+        "sword_equipped": sword_equipped,
+        "sword_owned": sword_owned
     }
     var file := FileAccess.open("user://eternal_realms_2d_save.json", FileAccess.WRITE)
     if file != null:
@@ -273,6 +292,7 @@ func _load_progress() -> void:
         player_hp = clampf(float(data.get("player_hp", player_max_hp)), 1.0, player_max_hp)
         potion_count = int(data.get("potion_count", 3))
         sword_equipped = bool(data.get("sword_equipped", false))
+        sword_owned = bool(data.get("sword_owned", sword_equipped))
 
 func _draw() -> void:
     var size := get_viewport_rect().size
@@ -347,10 +367,14 @@ func _draw() -> void:
             draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 211), "Oro: %d    Nemici sconfitti: %d" % [gold, kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d3dce2"))
         elif menu_tab == 1:
             draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 112), "Pozioni: %d   (cura 45 punti)" % potion_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#a8e8c1"))
-            draw_rect(Rect2(size.x * 0.17, size.y * 0.59, size.x * 0.29, 48), Color("#32664d"), true, 9.0)
-            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.195, size.y * 0.62 + 17), "USA POZIONE", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
-            draw_rect(Rect2(size.x * 0.52, size.y * 0.59, size.x * 0.29, 48), Color("#705638"), true, 9.0)
-            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.545, size.y * 0.62 + 17), "SPADA: %s" % ("EQUIP." if sword_equipped else "EQUIPAGGIA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 145), "Monete: %d" % gold, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f0d7a0"))
+            draw_rect(Rect2(size.x * 0.145, size.y * 0.59, size.x * 0.235, 48), Color("#32664d"), true, 9.0)
+            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.16, size.y * 0.62 + 17), "USA POZIONE", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+            draw_rect(Rect2(size.x * 0.39, size.y * 0.59, size.x * 0.235, 48), Color("#705638"), true, 9.0)
+            var sword_label := ("RIPONI SPADA" if sword_equipped else "EQUIP. SPADA") if sword_owned else "SPADA 60 ORO"
+            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.405, size.y * 0.62 + 17), sword_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
+            draw_rect(Rect2(size.x * 0.635, size.y * 0.59, size.x * 0.22, 48), Color("#315b83"), true, 9.0)
+            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.65, size.y * 0.62 + 17), "COMPRA 15 ORO", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color.WHITE)
         else:
             draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 112), "COLPO ARCANO", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#9bdcf5"))
             draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 145), "Danno: 65   •   Ricarica: 8 secondi", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
