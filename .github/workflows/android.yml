@@ -70,5 +70,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Eternal-Realms-Android
-          path: build/EternalRealms.apk
+          path: build/Android/EternalRealms.apk
           if-no-files-found: error
