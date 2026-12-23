@@ -179,7 +179,10 @@ func _input(event: InputEvent) -> void:
             if is_dead:
                 _restart()
                 return
-            if event.position.distance_to(skill_center) <= SKILL_RADIUS * 1.55:
+            var potion_center := Vector2(size.x * 0.54, 76)
+            if event.position.distance_to(potion_center) <= 29.0:
+                _use_potion()
+            elif event.position.distance_to(skill_center) <= SKILL_RADIUS * 1.55:
                 _use_skill()
             elif event.position.distance_to(attack_center) <= ATTACK_RADIUS * 1.5:
                 _attack()
@@ -233,6 +236,21 @@ func _use_skill() -> void:
         player_hp = minf(player_max_hp, player_hp + 22.0)
         _float_text("RIGENERAZIONE +%.0f" % healed, Color(0.42, 1.0, 0.68))
         _save_progress()
+
+func _use_potion() -> void:
+    if is_dead:
+        return
+    if potion_count <= 0:
+        _float_text("NESSUNA POZIONE", Color("#e6a0a0"))
+        return
+    if player_hp >= player_max_hp:
+        _float_text("VITA GIA' AL MASSIMO", Color("#e6c58d"))
+        return
+    potion_count -= 1
+    var healed := minf(45.0, player_max_hp - player_hp)
+    player_hp += healed
+    _float_text("POZIONE +%.0f VITA" % healed, Color("#72e6a1"))
+    _save_progress()
 
 func _defeat_enemy() -> void:
     kills += 1
@@ -378,9 +396,14 @@ func _draw() -> void:
     draw_circle(Vector2(size.x * 0.54, 35), 19, Color("#6a4b39"))
     draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 - 7, 41), "✦", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#ffe4a0"))
     draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 + 20, 40), "%d" % gold, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f5e3b2"))
-    draw_circle(Vector2(size.x * 0.54, 76), 17, Color("#344c54"))
-    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 - 6, 82), "✚", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#9fe4c0"))
-    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.54 + 20, 81), "%d" % potion_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e5f0d8"))
+    var potion_center := Vector2(size.x * 0.54, 76)
+    var potion_ready := potion_count > 0 and player_hp < player_max_hp
+    draw_circle(potion_center, 22, Color("#203b3a", 0.96))
+    draw_circle(potion_center, 17, Color("#3d7960") if potion_ready else Color("#34434a"))
+    draw_arc(potion_center, 22, 0, TAU, 40, Color("#a8e8c1") if potion_ready else Color("#71818a"), 2.5)
+    draw_string(ThemeDB.fallback_font, potion_center + Vector2(-7, 6), "✚", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#d8ffe7") if potion_ready else Color("#a0a9ad"))
+    draw_string(ThemeDB.fallback_font, potion_center + Vector2(25, 5), "%d" % potion_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e5f0d8"))
+    draw_string(ThemeDB.fallback_font, potion_center + Vector2(-24, 34), "CURA", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#d6e8d8"))
     draw_rect(Rect2(18, 142, 52, 46), Color("#344b43", 0.94), true, 14.0)
     draw_arc(Rect2(18, 142, 52, 46).get_center(), 22, 0, TAU, 40, Color("#d8c18c"), 2.0)
     draw_string(ThemeDB.fallback_font, Vector2(34, 173), "☰", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#f4e4bd"))
