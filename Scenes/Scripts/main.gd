@@ -458,8 +458,8 @@ func _create_hud() -> void:
     inventory_button.pressed.connect(_toggle_inventory)
     layer.add_child(inventory_button)
     inventory_panel = PanelContainer.new()
-    inventory_panel.position = Vector2(14, 235)
-    inventory_panel.size = Vector2(300, 235)
+    inventory_panel.position = Vector2(14, 300)
+    inventory_panel.size = Vector2(310, 340)
     inventory_panel.visible = false
     layer.add_child(inventory_panel)
     var inventory_box := VBoxContainer.new()
@@ -479,6 +479,14 @@ func _create_hud() -> void:
     use_potion_button.text = "USA POZIONE (+35 HP)"
     use_potion_button.pressed.connect(_use_potion)
     inventory_box.add_child(use_potion_button)
+    var buy_weapon_button := Button.new()
+    buy_weapon_button.text = "COMPRA SPADA RUNICA (80 ORO)"
+    buy_weapon_button.pressed.connect(_buy_rune_sword)
+    inventory_box.add_child(buy_weapon_button)
+    var buy_armor_button := Button.new()
+    buy_armor_button.text = "COMPRA ARMATURA RUNICA (70 ORO)"
+    buy_armor_button.pressed.connect(_buy_rune_armor)
+    inventory_box.add_child(buy_armor_button)
     xp_label = Label.new()
     xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
     xp_label.position = Vector2(14, 112)
@@ -820,8 +828,16 @@ func _load_progress() -> void:
     status_label.text = "PROGRESSI RIPRISTINATI"
 
 func _apply_equipment_stats() -> void:
-    weapon_bonus = 12.0 if equipped_weapon == "Spada del viandante" else 0.0
-    armor_reduction = 4.0 if equipped_armor == "Corazza rinforzata" else 0.0
+    weapon_bonus = 0.0
+    if equipped_weapon == "Spada del viandante":
+        weapon_bonus = 12.0
+    elif equipped_weapon == "Spada runica":
+        weapon_bonus = 22.0
+    armor_reduction = 0.0
+    if equipped_armor == "Corazza rinforzata":
+        armor_reduction = 4.0
+    elif equipped_armor == "Armatura runica":
+        armor_reduction = 7.0
     hero_damage = base_hero_damage + weapon_bonus
 
 func _buy_potion() -> void:
@@ -834,6 +850,38 @@ func _buy_potion() -> void:
     gold_coins -= 25
     inventory_items.append("Pozione minore")
     status_label.text = "POZIONE ACQUISTATA: -25 ORO"
+    _refresh_inventory()
+    _save_progress()
+
+func _buy_rune_sword() -> void:
+    if dungeon_active or hero.global_position.distance_to(merchant_position) > 4.5:
+        status_label.text = "AVVICINATI AL MERCANTE PER COMPRARE"
+        return
+    if inventory_items.has("Spada runica"):
+        status_label.text = "POSSIEDI GIÀ LA SPADA RUNICA"
+        return
+    if gold_coins < 80:
+        status_label.text = "ORO INSUFFICIENTE: SERVONO 80 MONETE"
+        return
+    gold_coins -= 80
+    inventory_items.append("Spada runica")
+    status_label.text = "SPADA RUNICA ACQUISTATA"
+    _refresh_inventory()
+    _save_progress()
+
+func _buy_rune_armor() -> void:
+    if dungeon_active or hero.global_position.distance_to(merchant_position) > 4.5:
+        status_label.text = "AVVICINATI AL MERCANTE PER COMPRARE"
+        return
+    if inventory_items.has("Armatura runica"):
+        status_label.text = "POSSIEDI GIÀ L'ARMATURA RUNICA"
+        return
+    if gold_coins < 70:
+        status_label.text = "ORO INSUFFICIENTE: SERVONO 70 MONETE"
+        return
+    gold_coins -= 70
+    inventory_items.append("Armatura runica")
+    status_label.text = "ARMATURA RUNICA ACQUISTATA"
     _refresh_inventory()
     _save_progress()
 
@@ -853,22 +901,30 @@ func _use_potion() -> void:
     _save_progress()
 
 func _equip_weapon() -> void:
-    if not inventory_items.has("Spada del viandante"):
+    if inventory_items.has("Spada runica"):
+        equipped_weapon = "Spada runica"
+        status_label.text = "SPADA RUNICA EQUIPAGGIATA: +22 DANNO"
+    elif inventory_items.has("Spada del viandante"):
+        equipped_weapon = "Spada del viandante"
+        status_label.text = "SPADA DEL VIANDANTE EQUIPAGGIATA: +12 DANNO"
+    else:
         status_label.text = "NON POSSIEDI UN'ARMA EQUIPAGGIABILE"
         return
-    equipped_weapon = "Spada del viandante"
     _apply_equipment_stats()
-    status_label.text = "SPADA DEL VIANDANTE EQUIPAGGIATA: +12 DANNO"
     _refresh_inventory()
     _save_progress()
 
 func _equip_armor() -> void:
-    if not inventory_items.has("Corazza rinforzata"):
+    if inventory_items.has("Armatura runica"):
+        equipped_armor = "Armatura runica"
+        status_label.text = "ARMATURA RUNICA EQUIPAGGIATA: -7 DANNO SUBITO"
+    elif inventory_items.has("Corazza rinforzata"):
+        equipped_armor = "Corazza rinforzata"
+        status_label.text = "CORAZZA RINFORZATA: -4 DANNO SUBITO"
+    else:
         status_label.text = "NON POSSIEDI UN'ARMATURA EQUIPAGGIABILE"
         return
-    equipped_armor = "Corazza rinforzata"
     _apply_equipment_stats()
-    status_label.text = "CORAZZA RINFORZATA: -4 DANNO SUBITO"
     _refresh_inventory()
     _save_progress()
 
