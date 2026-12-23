@@ -34,6 +34,10 @@ var move_vector := Vector2.ZERO
 var world_clock := 0.0
 var floating_text := ""
 var floating_timer := 0.0
+var menu_open := false
+var menu_tab := 0
+var potion_count := 3
+var sword_equipped := false
 
 const JOYSTICK_RADIUS := 76.0
 const ATTACK_RADIUS := 58.0
@@ -103,6 +107,40 @@ func _input(event: InputEvent) -> void:
 
     if event is InputEventScreenTouch:
         if event.pressed:
+            var menu_button := Rect2(size.x * 0.81, 16, size.x * 0.17, 42)
+            if menu_open:
+                var panel := Rect2(size.x * 0.12, size.y * 0.20, size.x * 0.76, size.y * 0.60)
+                if not panel.has_point(event.position):
+                    menu_open = false
+                    queue_redraw()
+                    return
+                var tab_y := size.y * 0.29
+                if event.position.y >= tab_y - 24 and event.position.y <= tab_y + 24:
+                    if event.position.x < size.x * 0.39:
+                        menu_tab = 0
+                    elif event.position.x < size.x * 0.62:
+                        menu_tab = 1
+                    else:
+                        menu_tab = 2
+                elif event.position.y > size.y * 0.58 and event.position.y < size.y * 0.72:
+                    if menu_tab == 1:
+                        if event.position.x < size.x * 0.50:
+                            if potion_count > 0 and player_hp < player_max_hp:
+                                potion_count -= 1
+                                player_hp = minf(player_max_hp, player_hp + 45.0)
+                                _save_progress()
+                                _float_text("POZIONE +45 VITA", Color("#72e6a1"))
+                        else:
+                            sword_equipped = not sword_equipped
+                    elif menu_tab == 2:
+                        skill_timer = 0.0
+                queue_redraw()
+                return
+            if menu_button.has_point(event.position):
+                menu_open = true
+                menu_tab = 0
+                queue_redraw()
+                return
             if is_dead:
                 _restart()
                 return
@@ -129,9 +167,9 @@ func _attack() -> void:
     attack_anim_timer = 0.24
     var distance := player_pos.distance_to(enemy_pos)
     if enemy_hp > 0.0 and distance < 112.0:
-        enemy_hp = maxf(0.0, enemy_hp - 34.0)
+        enemy_hp = maxf(0.0, enemy_hp - (44.0 if sword_equipped else 34.0))
         enemy_hit_flash = 0.16
-        _float_text("−34", Color(1.0, 0.83, 0.45))
+        _float_text("−%d" % (44 if sword_equipped else 34), Color(1.0, 0.83, 0.45))
         if enemy_hp <= 0.0:
             _defeat_enemy()
     else:
@@ -205,7 +243,9 @@ func _save_progress() -> void:
         "quest_progress": quest_progress,
         "quest_completions": quest_completions,
         "player_hp": player_hp,
-        "player_max_hp": player_max_hp
+        "player_max_hp": player_max_hp,
+        "potion_count": potion_count,
+        "sword_equipped": sword_equipped
     }
     var file := FileAccess.open("user://eternal_realms_2d_save.json", FileAccess.WRITE)
     if file != null:
@@ -229,6 +269,8 @@ func _load_progress() -> void:
         quest_completions = int(data.get("quest_completions", 0))
         player_max_hp = float(data.get("player_max_hp", 100.0))
         player_hp = clampf(float(data.get("player_hp", player_max_hp)), 1.0, player_max_hp)
+        potion_count = int(data.get("potion_count", 3))
+        sword_equipped = bool(data.get("sword_equipped", false))
 
 func _draw() -> void:
     var size := get_viewport_rect().size
@@ -263,6 +305,8 @@ func _draw() -> void:
     draw_rect(Rect2(34, 91, size.x - 68, 13), Color("#3b252b"), true, 6.0)
     draw_rect(Rect2(34, 91, (size.x - 68) * player_hp / player_max_hp, 13), Color("#c94b55"), true, 6.0)
     draw_string(ThemeDB.fallback_font, Vector2(34, 123), "CONTRATTO  %d/3   •   COMPLETATI %d" % [quest_progress, quest_completions], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#c5d0c8"))
+    draw_rect(Rect2(size.x * 0.81, 16, size.x * 0.17, 42), Color("#263d4c", 0.96), true, 10.0)
+    draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.835, 43), "MENU", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#f0d7a0"))
 
     # Comandi mobili: joystick sempre visibile e due pulsanti separati.
     var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
@@ -279,6 +323,37 @@ func _draw() -> void:
     draw_string(ThemeDB.fallback_font, skill_center + Vector2(-23, 5), "SKILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
     if skill_timer > 0.0:
         draw_string(ThemeDB.fallback_font, skill_center + Vector2(-12, 27), "%.0f" % skill_timer, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+
+    if menu_open:
+        var panel_rect := Rect2(size.x * 0.12, size.y * 0.20, size.x * 0.76, size.y * 0.60)
+        draw_rect(Rect2(Vector2.ZERO, size), Color(0.005, 0.01, 0.018, 0.72))
+        draw_rect(panel_rect, Color("#172631", 0.98), true, 18.0)
+        draw_rect(Rect2(panel_rect.position, Vector2(panel_rect.size.x, 5)), Color("#c8a66e"), true, 3.0)
+        draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(22, 38), "AVVENTURIERO", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#f0d7a0"))
+        var tab_y := size.y * 0.29
+        var tab_labels := ["PERSONAGGIO", "INVENTARIO", "ABILITA"]
+        var tab_xs := [size.x * 0.17, size.x * 0.405, size.x * 0.65]
+        for i in range(3):
+            var tab_color := Color("#a77d49") if menu_tab == i else Color("#40515a")
+            draw_rect(Rect2(tab_xs[i], tab_y - 20, size.x * 0.21, 40), tab_color, true, 8.0)
+            draw_string(ThemeDB.fallback_font, Vector2(tab_xs[i] + 8, tab_y + 5), tab_labels[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+        if menu_tab == 0:
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 112), "Livello: %d" % level, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 145), "Vita: %.0f / %.0f" % [player_hp, player_max_hp], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#e8a0a0"))
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 178), "Attacco: %d" % (44 if sword_equipped else 34), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("#e8d2a0"))
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 211), "Oro: %d    Nemici sconfitti: %d" % [gold, kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d3dce2"))
+        elif menu_tab == 1:
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 112), "Pozioni: %d   (cura 45 punti)" % potion_count, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#a8e8c1"))
+            draw_rect(Rect2(size.x * 0.17, size.y * 0.59, size.x * 0.29, 48), Color("#32664d"), true, 9.0)
+            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.195, size.y * 0.62 + 17), "USA POZIONE", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+            draw_rect(Rect2(size.x * 0.52, size.y * 0.59, size.x * 0.29, 48), Color("#705638"), true, 9.0)
+            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.545, size.y * 0.62 + 17), "SPADA: %s" % ("EQUIP." if sword_equipped else "EQUIPAGGIA"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+        else:
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 112), "COLPO ARCANO", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("#9bdcf5"))
+            draw_string(ThemeDB.fallback_font, panel_rect.position + Vector2(24, 145), "Danno: 65   •   Ricarica: 8 secondi", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
+            draw_rect(Rect2(size.x * 0.30, size.y * 0.59, size.x * 0.40, 48), Color("#315b83"), true, 9.0)
+            draw_string(ThemeDB.fallback_font, Vector2(size.x * 0.39, size.y * 0.62 + 17), "RICARICA ABILITA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+        draw_string(ThemeDB.fallback_font, Vector2(panel_rect.position.x + 18, panel_rect.end.y - 16), "TOCCA FUORI DAL PANNELLO PER CHIUDERE", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#b9c5cc"))
 
     if floating_timer > 0.0:
         draw_string(ThemeDB.fallback_font, Vector2(20, size.y * 0.22), floating_text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 40, 16, floating_color)
