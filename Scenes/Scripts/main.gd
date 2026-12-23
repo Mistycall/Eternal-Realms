@@ -6,6 +6,11 @@ var status_label: Label
 var move_touch_id := -1
 var camera_touch_id := -1
 var camera_touch_last := Vector2.ZERO
+var active_touches: Dictionary = {}
+var pinch_active := false
+var pinch_last_distance := 0.0
+var camera_distance := 7.2
+var camera_sensitivity := 0.0045
 var camera_pivot: Node3D
 var camera_yaw := 0.0
 var camera_pitch := -0.28
@@ -402,7 +407,7 @@ func _create_player() -> void:
     add_child(camera_pivot)
     camera_pivot.rotation.y = camera_yaw
     var camera := Camera3D.new()
-    camera.position = Vector3(0, 0, 7.2)
+    camera.position = Vector3(0, 0, camera_distance)
     camera.rotation.x = camera_pitch
     camera.current = true
     camera.fov = 62
@@ -657,37 +662,77 @@ func _create_hud() -> void:
     help.add_theme_font_size_override("font_size", 12)
     layer.add_child(help)
 
+func _camera_touch_positions() -> Array[Vector2]:
+    var positions: Array[Vector2] = []
+    var screen_width := get_viewport().get_visible_rect().size.x
+    for touch_id in active_touches:
+        var p: Vector2 = active_touches[touch_id]
+        if p.x >= screen_width * 0.48:
+            positions.append(p)
+    return positions
+
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventScreenTouch:
         if event.pressed:
+            active_touches[event.index] = event.position
             var screen_width := get_viewport().get_visible_rect().size.x
-            if event.position.x < screen_width * 0.48:
+            if event.position.x < screen_width * 0.48 and move_touch_id < 0:
                 move_touch_id = event.index
                 touch_origin = event.position
                 move_vector = Vector2.ZERO
-            else:
+            elif event.position.x >= screen_width * 0.48 and camera_touch_id < 0:
                 camera_touch_id = event.index
                 camera_touch_last = event.position
+            var right_touches := _camera_touch_positions()
+            if right_touches.size() >= 2:
+                pinch_active = true
+                pinch_last_distance = right_touches[0].distance_to(right_touches[1])
         else:
+            active_touches.erase(event.index)
             if event.index == move_touch_id:
                 move_touch_id = -1
                 move_vector = Vector2.ZERO
             if event.index == camera_touch_id:
                 camera_touch_id = -1
+            var right_touches := _camera_touch_positions()
+            if right_touches.size() < 2:
+                pinch_active = false
+                pinch_last_distance = 0.0
+                if camera_touch_id >= 0 and active_touches.has(camera_touch_id):
+                    camera_touch_last = active_touches[camera_touch_id]
     elif event is InputEventScreenDrag:
-        if event.index == move_touch_id:
-            var d: Vector2 = event.position - touch_origin
-            move_vector = Vector2(clampf(d.x / 85.0, -1.0, 1.0), clampf(d.y / 85.0, -1.0, 1.0))
-        elif event.index == camera_touch_id:
-            var look_delta: Vector2 = event.position - camera_touch_last
-            camera_touch_last = event.position
-            camera_yaw = wrapf(camera_yaw - look_delta.x * 0.0052, -PI, PI)
-            camera_pitch = clampf(camera_pitch - look_delta.y * 0.0032, -0.62, -0.16)
-            if camera_pivot:
-                camera_pivot.rotation.y = camera_yaw
-                var cam := camera_pivot.get_child(0) as Camera3D
-                if cam:
-                    cam.rotation.x = camera_pitch
+        active_touches[event.index] = event.position
+        var right_touches := _camera_touch_positions()
+        if right_touches.size() >= 2:
+            pinch_active = true
+            var current_distance := right_touches[0].distance_to(right_touches[1])
+            if pinch_last_distance > 1.0 and current_distance > 1.0:
+                camera_distance = clampf(camera_distance * pinch_last_distance / current_distance, 4.2, 10.5)
+                if camera_pivot and camera_pivot.get_child_count() > 0:
+                    var zoom_camera := camera_pivot.get_child(0) as Camera3D
+                    if zoom_camera:
+                        zoom_camera.position.z = camera_distance
+            pinch_last_distance = current_distance
+        else:
+            if pinch_active:
+                pinch_active = false
+                pinch_last_distance = 0.0
+                camera_touch_last = event.position
+            if event.index == move_touch_id:
+                var d: Vector2 = event.position - touch_origin
+                move_vector = Vector2(clampf(d.x / 78.0, -1.0, 1.0), clampf(d.y / 78.0, -1.0, 1.0))
+                if move_vector.length() > 1.0:
+                    move_vector = move_vector.normalized()
+            elif event.index == camera_touch_id and not pinch_active:
+                var look_delta: Vector2 = event.position - camera_touch_last
+                camera_touch_last = event.position
+                camera_yaw = wrapf(camera_yaw - look_delta.x * camera_sensitivity, -PI, PI)
+                camera_pitch = clampf(camera_pitch - look_delta.y * 0.0030, -0.62, -0.16)
+                if camera_pivot:
+                    camera_pivot.rotation.y = camera_yaw
+                    var cam := camera_pivot.get_child(0) as Camera3D
+                    if cam:
+                        cam.rotation.x = camera_pitch
     elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
         _attack()
 
@@ -716,6 +761,8 @@ func _physics_process(delta: float) -> void:
     var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
     if move_touch_id >= 0:
         input_dir = move_vector
+    if input_dir.length() > 1.0:
+        input_dir = input_dir.normalized()
     var direction := Basis(Vector3.UP, camera_yaw) * Vector3(input_dir.x, 0, input_dir.y)
     if auto_combat and move_touch_id < 0 and input_dir.length() < 0.08 and enemy_node and is_instance_valid(enemy_node):
         var target_offset: Vector3 = enemy_node.global_position - hero.global_position
