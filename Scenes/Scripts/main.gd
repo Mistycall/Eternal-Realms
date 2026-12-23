@@ -58,6 +58,7 @@ var inventory_panel: PanelContainer
 var dungeon_marker: MeshInstance3D
 var dungeon_notice_cooldown := 0.0
 var dungeon_active := false
+var dungeon_level := 0
 var dungeon_arena_position := Vector3(40, 0, -25)
 var dungeon_exit_marker: MeshInstance3D
 var merchant_position := Vector3(-5.0, 0.0, -6.0)
@@ -235,15 +236,22 @@ func _enter_dungeon() -> void:
     if dungeon_active or is_dead:
         return
     dungeon_active = true
+    dungeon_level = 1
     hero.global_position = dungeon_arena_position + Vector3(0, 0.2, 6)
     if enemy_node and is_instance_valid(enemy_node):
         enemy_node.queue_free()
-    enemy_hp = 250.0
+    _spawn_dungeon_boss()
+
+
+func _spawn_dungeon_boss() -> void:
+    enemy_hp = 250.0 + float(dungeon_level - 1) * 150.0
     enemy_kind = "guardian"
     _create_enemy(dungeon_arena_position + Vector3(0, 0, -5))
-    enemy_node.scale = Vector3(1.7, 1.7, 1.7)
-    status_label.text = "DUNGEON: CUSTODE DELLE ROVINE — BOSS"
-    quest_label.text = "BOSS: sconfiggi il Custode delle Rovine"
+    enemy_node.scale = Vector3.ONE * (1.7 + float(dungeon_level - 1) * 0.12)
+    enemy_damage = 16.0 + float(dungeon_level - 1) * 4.0
+    enemy_attack_range = 2.35 + float(dungeon_level - 1) * 0.15
+    status_label.text = "DUNGEON • PIANO %d/3" % dungeon_level
+    quest_label.text = "BOSS: Custode delle Rovine • PIANO %d/3" % dungeon_level
 
 func _exit_dungeon() -> void:
     dungeon_active = false
@@ -815,8 +823,18 @@ func _use_special_ability() -> void:
 
 func _grant_monster_rewards() -> void:
     if dungeon_active:
-        gold_coins += 100
+        if dungeon_level < 3:
+            gold_coins += 35
+            inventory_items.append("Frammento runico")
+            dungeon_level += 1
+            _spawn_dungeon_boss()
+            status_label.text = "PIANO SUPERATO! +35 ORO • PIANO %d/3" % (dungeon_level - 1)
+            _refresh_inventory()
+            _save_progress()
+            return
+        gold_coins += 150
         inventory_items.append("Reliquia del Custode")
+        inventory_items.append("Cassa del cacciatore")
         _refresh_inventory()
         _save_progress()
         _exit_dungeon()
@@ -853,6 +871,7 @@ func _save_progress() -> void:
         "monster_kills": monster_kills,
         "quest_progress": quest_progress,
         "quest_completions": quest_completions,
+        "dungeon_level": dungeon_level,
         "hero_hp": hero_hp,
         "race": race_select.get_item_text(race_select.selected) if race_select else "Umano",
         "hero_class": class_select.get_item_text(class_select.selected) if class_select else "Guerriero",
@@ -882,6 +901,7 @@ func _load_progress() -> void:
     monster_kills = int(parsed.get("monster_kills", 0))
     quest_progress = int(parsed.get("quest_progress", monster_kills % 3))
     quest_completions = int(parsed.get("quest_completions", int(monster_kills / 3)))
+    dungeon_level = int(parsed.get("dungeon_level", 0))
     hero_hp = clampf(float(parsed.get("hero_hp", 100.0)), 1.0, 100.0)
     var saved_race := str(parsed.get("race", "Umano"))
     var saved_class := str(parsed.get("hero_class", "Guerriero"))
