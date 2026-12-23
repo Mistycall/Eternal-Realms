@@ -552,7 +552,10 @@ func _draw_landmarks(size: Vector2, camera_offset: Vector2) -> void:
 func _draw_player(p: Vector2) -> void:
     var bob := sin(world_clock * 7.0) * 2.0
     var sprite_position := p + Vector2(0, bob)
-    draw_circle(p + Vector2(0, 25), 27, Color(0.02, 0.03, 0.03, 0.48))
+    var shadow_scale := 1.0 + sin(world_clock * 7.0) * 0.035
+    draw_set_transform(p + Vector2(0, 25), 0.0, Vector2(shadow_scale, 1.0))
+    draw_circle(Vector2.ZERO, 27, Color(0.02, 0.03, 0.03, 0.48))
+    draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
     if skill_anim_timer > 0.0:
         var pulse := 1.0 - skill_anim_timer / 0.55
         draw_arc(p, 42.0 + pulse * 48.0, 0, TAU, 56, Color("#65d9ee", 0.8 - pulse * 0.5), 5.0)
@@ -575,7 +578,12 @@ func _draw_enemy(p: Vector2) -> void:
     var tint := Color("#ffc0b0") if enemy_hit_flash > 0.0 else Color.WHITE
     draw_texture_rect(sprite, Rect2(p + Vector2(-45, -54 + enemy_bob), Vector2(90, 100)), false, tint)
     if enemy_attack_anim > 0.0:
-        draw_arc(p, 39.0, 0.2, 2.7, 24, Color("#e56c69", 0.9), 4.0)
+        var impact_progress := 1.0 - enemy_attack_anim / 0.28
+        draw_arc(p, 39.0 + impact_progress * 22.0, 0.2, 2.7, 24, Color("#ff8b72", 0.9 - impact_progress * 0.35), 4.0)
+    elif enemy_hp > 0.0 and enemy_attack_timer < 0.38 and player_pos.distance_to(enemy_pos) <= enemy_attack_range + 12.0:
+        var warning_strength := 0.45 + (sin(world_clock * 22.0) + 1.0) * 0.22
+        draw_arc(p, 43.0 + sin(world_clock * 16.0) * 3.0, 0.0, TAU, 40, Color(1.0, 0.28, 0.22, warning_strength), 3.5)
+        draw_circle(p, 5.0, Color(1.0, 0.35, 0.25, warning_strength * 0.45))
     draw_rect(Rect2(p + Vector2(-31, -59), Vector2(62, 7)), Color("#211b20"), true, 3.0)
     draw_rect(Rect2(p + Vector2(-30, -58), Vector2(60.0 * enemy_hp / enemy_max_hp, 5)), Color("#c84c55"), true, 2.0)
 
