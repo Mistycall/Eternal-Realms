@@ -398,13 +398,14 @@ func _create_player() -> void:
 
     camera_pivot = Node3D.new()
     camera_pivot.name = "CameraPivot"
-    camera_pivot.position = Vector3(0, 1.25, 0)
-    hero.add_child(camera_pivot)
+    camera_pivot.position = hero.global_position + Vector3(0, 1.45, 0)
+    add_child(camera_pivot)
+    camera_pivot.rotation.y = camera_yaw
     var camera := Camera3D.new()
-    camera.position = Vector3(0, 4.7, 8.2)
-    camera.rotation_degrees = Vector3(-24, 0, 0)
+    camera.position = Vector3(0, 0, 7.2)
+    camera.rotation.x = camera_pitch
     camera.current = true
-    camera.fov = 64
+    camera.fov = 62
     camera_pivot.add_child(camera)
 
 func _create_enemy(pos: Vector3) -> void:
@@ -680,8 +681,8 @@ func _unhandled_input(event: InputEvent) -> void:
         elif event.index == camera_touch_id:
             var look_delta: Vector2 = event.position - camera_touch_last
             camera_touch_last = event.position
-            camera_yaw -= look_delta.x * 0.006
-            camera_pitch = clampf(camera_pitch - look_delta.y * 0.0035, -0.52, -0.12)
+            camera_yaw = wrapf(camera_yaw - look_delta.x * 0.0052, -PI, PI)
+            camera_pitch = clampf(camera_pitch - look_delta.y * 0.0032, -0.62, -0.16)
             if camera_pivot:
                 camera_pivot.rotation.y = camera_yaw
                 var cam := camera_pivot.get_child(0) as Camera3D
@@ -726,17 +727,18 @@ func _physics_process(delta: float) -> void:
             hero.rotation.y = atan2(target_offset.x, target_offset.z)
     if direction.length() > 0.08:
         direction = direction.normalized()
-        hero.velocity.x = direction.x * hero_speed
-        hero.velocity.z = direction.z * hero_speed
-        hero.rotation.y = atan2(direction.x, direction.z)
+        var target_yaw := atan2(direction.x, direction.z)
+        hero.rotation.y = lerp_angle(hero.rotation.y, target_yaw, minf(1.0, 14.0 * delta))
+        hero.velocity.x = move_toward(hero.velocity.x, direction.x * hero_speed, 24.0 * delta)
+        hero.velocity.z = move_toward(hero.velocity.z, direction.z * hero_speed, 24.0 * delta)
         hero_visual.position.y = 0.03 + absf(sin(world_time * 10.0)) * 0.035
         left_arm.rotation.x = sin(world_time * 10.0) * 0.48
         right_arm.rotation.x = -sin(world_time * 10.0) * 0.48
         left_leg.rotation.x = -sin(world_time * 10.0) * 0.42
         right_leg.rotation.x = sin(world_time * 10.0) * 0.42
     else:
-        hero.velocity.x = move_toward(hero.velocity.x, 0.0, 18.0 * delta)
-        hero.velocity.z = move_toward(hero.velocity.z, 0.0, 18.0 * delta)
+        hero.velocity.x = move_toward(hero.velocity.x, 0.0, 28.0 * delta)
+        hero.velocity.z = move_toward(hero.velocity.z, 0.0, 28.0 * delta)
         hero_visual.position.y = sin(world_time * 1.8) * 0.015
         left_arm.rotation.x = sin(world_time * 1.8) * 0.035
         right_arm.rotation.x = -sin(world_time * 1.8) * 0.035
@@ -744,6 +746,9 @@ func _physics_process(delta: float) -> void:
         right_leg.rotation.x = 0.0
     hero.velocity.y -= 20.0 * delta
     hero.move_and_slide()
+    if camera_pivot:
+        var camera_target := hero.global_position + Vector3(0, 1.45, 0)
+        camera_pivot.global_position = camera_pivot.global_position.lerp(camera_target, 1.0 - exp(-12.0 * delta))
 
     auto_attack_timer = maxf(0.0, auto_attack_timer - delta)
     if auto_combat and enemy_node and is_instance_valid(enemy_node) and auto_attack_timer <= 0.0 and hero.global_position.distance_to(enemy_node.global_position) <= 3.2:
