@@ -1,90 +1,249 @@
-
 extends Node3D
 
 var hero: CharacterBody3D
+var hero_visual: Node3D
 var status_label: Label
 var move_touch_id := -1
 var move_vector := Vector2.ZERO
 var touch_origin := Vector2.ZERO
 var attack_cooldown := 0.0
+var world_time := 0.0
 
 func _ready() -> void:
     _create_world()
     _create_player()
     _create_hud()
 
+func _mat(c: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
+    var m := StandardMaterial3D.new()
+    m.albedo_color = c
+    m.roughness = rough
+    m.metallic = metal
+    return m
+
+func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
+    var n := MeshInstance3D.new()
+    n.mesh = mesh
+    n.material_override = mat
+    n.position = pos
+    parent.add_child(n)
+    return n
+
+func _box(parent: Node3D, size: Vector3, mat: Material, pos: Vector3) -> MeshInstance3D:
+    var b := BoxMesh.new()
+    b.size = size
+    return _add_mesh(parent, b, mat, pos)
+
 func _create_world() -> void:
-    var env_node := WorldEnvironment.new()
+    var wn := WorldEnvironment.new()
     var env := Environment.new()
+    var sky := Sky.new()
+    var sm := ProceduralSkyMaterial.new()
+    sm.sky_top_color = Color(0.10, 0.19, 0.34)
+    sm.sky_horizon_color = Color(0.72, 0.52, 0.37)
+    sm.ground_bottom_color = Color(0.12, 0.10, 0.09)
+    sm.ground_horizon_color = Color(0.40, 0.32, 0.25)
+    sky.sky_material = sm
     env.background_mode = Environment.BG_SKY
-    env.sky = Sky.new()
-    env.sky.sky_material = ProceduralSkyMaterial.new()
-    env_node.environment = env
-    add_child(env_node)
+    env.sky = sky
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color(0.48, 0.52, 0.62)
+    env.ambient_light_energy = 0.7
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.55, 0.48, 0.40)
+    env.fog_density = 0.007
+    wn.environment = env
+    add_child(wn)
 
     var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-50, -30, 0)
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_color = Color(1.0, 0.82, 0.64)
+    sun.light_energy = 1.25
     sun.shadow_enabled = true
-    sun.light_energy = 1.2
     add_child(sun)
+
+    var floor_body := StaticBody3D.new()
+    floor_body.position.y = -0.1
+    var floor_shape := CollisionShape3D.new()
+    var floor_box := BoxShape3D.new()
+    floor_box.size = Vector3(100, 0.2, 100)
+    floor_shape.shape = floor_box
+    floor_body.add_child(floor_shape)
+    add_child(floor_body)
 
     var ground := MeshInstance3D.new()
     var plane := PlaneMesh.new()
-    plane.size = Vector2(70, 70)
+    plane.size = Vector2(100, 100)
+    plane.subdivide_width = 32
+    plane.subdivide_depth = 32
     ground.mesh = plane
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color(0.12, 0.19, 0.16)
-    ground.material_override = mat
+    ground.material_override = _mat(Color(0.20, 0.25, 0.17))
+    ground.position.y = -0.12
     add_child(ground)
+
+    var road := _mat(Color(0.34, 0.30, 0.25))
+    for i in range(14):
+        var slab := _box(self, Vector3(3.2, 0.09, 1.5), road, Vector3(0, -0.015, -float(i) * 2.7 - 2))
+        slab.rotation.y = randf_range(-0.04, 0.04)
+
+    _create_ruins()
+    for i in range(38):
+        var side := -1.0 if i % 2 == 0 else 1.0
+        _create_tree(Vector3(side * randf_range(5.5, 23.0), 0, randf_range(-34, 18)), randf_range(0.8, 1.5))
+    for i in range(28):
+        var rock := SphereMesh.new()
+        rock.radius = randf_range(0.25, 0.85)
+        rock.height = rock.radius * 1.3
+        var rn := _add_mesh(self, rock, _mat(Color(0.28, 0.27, 0.25)), Vector3(randf_range(-27, 27), 0.12, randf_range(-35, 25)))
+        rn.scale = Vector3(randf_range(0.8, 1.8), randf_range(0.55, 1.0), randf_range(0.8, 1.5))
+    var crystal_mat := _mat(Color(0.08, 0.48, 0.78), 0.25, 0.3)
+    for p in [Vector3(-4.5, 0, -8), Vector3(5.5, 0, -23), Vector3(-9, 0, -25)]:
+        var crystal := PrismMesh.new()
+        crystal.size = Vector3(0.7, 2.0, 0.7)
+        var cn := _add_mesh(self, crystal, crystal_mat, p + Vector3(0, 1, 0))
+        cn.rotation_degrees.y = randf_range(0, 60)
+    _create_enemy(Vector3(3.8, 0, -12))
+
+func _create_tree(pos: Vector3, s: float) -> void:
+    var tree := Node3D.new()
+    tree.position = pos
+    tree.scale = Vector3.ONE * s
+    add_child(tree)
+    var trunk := CylinderMesh.new()
+    trunk.top_radius = 0.15
+    trunk.bottom_radius = 0.27
+    trunk.height = 2.6
+    _add_mesh(tree, trunk, _mat(Color(0.20, 0.12, 0.07)), Vector3(0, 1.3, 0))
+    for j in range(3):
+        var crown := SphereMesh.new()
+        crown.radius = 1.1 - j * 0.12
+        crown.height = 2.0
+        _add_mesh(tree, crown, _mat(Color(0.09, 0.19, 0.12)), Vector3(randf_range(-0.2, 0.2), 2.7 + j * 0.45, 0))
+
+func _create_ruins() -> void:
+    var stone := _mat(Color(0.35, 0.32, 0.29))
+    var shadow_stone := _mat(Color(0.20, 0.21, 0.22))
+    for side in [-1.0, 1.0]:
+        _box(self, Vector3(1.0, 7.0, 1.2), stone, Vector3(side * 8, 3.5, -31))
+        _box(self, Vector3(1.4, 0.45, 1.6), shadow_stone, Vector3(side * 8, 7.1, -31))
+    _box(self, Vector3(15, 0.8, 1.0), stone, Vector3(0, 5.2, -31))
+    _box(self, Vector3(3.2, 4.0, 0.8), shadow_stone, Vector3(0, 2, -31))
+    _box(self, Vector3(3.7, 0.4, 1.1), stone, Vector3(0, 4.15, -31))
 
 func _create_player() -> void:
     hero = CharacterBody3D.new()
     hero.name = "Player"
-    hero.position.y = 1.0
-
-    var mesh_instance := MeshInstance3D.new()
-    var capsule := CapsuleMesh.new()
-    capsule.radius = 0.4
-    capsule.height = 1.8
-    mesh_instance.mesh = capsule
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = Color(0.28, 0.42, 0.72)
-    mesh_instance.material_override = mat
-    hero.add_child(mesh_instance)
-
-    var collision := CollisionShape3D.new()
-    var shape := CapsuleShape3D.new()
-    shape.radius = 0.4
-    shape.height = 1.8
-    collision.shape = shape
-    hero.add_child(collision)
+    hero.position = Vector3(0, 0.16, 5)
+    var col := CollisionShape3D.new()
+    var capsule_shape := CapsuleShape3D.new()
+    capsule_shape.radius = 0.38
+    capsule_shape.height = 1.85
+    col.shape = capsule_shape
+    col.position.y = 0.95
+    hero.add_child(col)
     add_child(hero)
 
+    hero_visual = Node3D.new()
+    hero.add_child(hero_visual)
+    var armor := _mat(Color(0.15, 0.22, 0.34), 0.45, 0.45)
+    var leather := _mat(Color(0.22, 0.12, 0.07))
+    var skin := _mat(Color(0.72, 0.49, 0.34))
+    var gold := _mat(Color(0.75, 0.49, 0.15), 0.3, 0.65)
+    var cape_mat := _mat(Color(0.48, 0.07, 0.10))
+    var torso := CapsuleMesh.new()
+    torso.radius = 0.34
+    torso.height = 0.95
+    _add_mesh(hero_visual, torso, armor, Vector3(0, 1.25, 0))
+    var head := SphereMesh.new()
+    head.radius = 0.23
+    head.height = 0.46
+    _add_mesh(hero_visual, head, skin, Vector3(0, 1.98, 0))
+    var helm := SphereMesh.new()
+    helm.radius = 0.27
+    helm.height = 0.25
+    var helmet := _add_mesh(hero_visual, helm, gold, Vector3(0, 2.15, 0))
+    helmet.scale.y = 0.65
+    for side in [-1.0, 1.0]:
+        var arm := CapsuleMesh.new()
+        arm.radius = 0.13
+        arm.height = 0.72
+        var an := _add_mesh(hero_visual, arm, armor, Vector3(side * 0.43, 1.28, 0))
+        an.rotation.z = side * -0.22
+        var leg := CapsuleMesh.new()
+        leg.radius = 0.15
+        leg.height = 0.72
+        _add_mesh(hero_visual, leg, leather, Vector3(side * 0.19, 0.48, 0))
+        var shoulder := SphereMesh.new()
+        shoulder.radius = 0.2
+        _add_mesh(hero_visual, shoulder, gold, Vector3(side * 0.42, 1.58, 0))
+    var cape := _box(hero_visual, Vector3(0.62, 0.85, 0.09), cape_mat, Vector3(0, 1.15, 0.30))
+    cape.rotation.x = -0.12
+    var sword := _box(hero_visual, Vector3(0.09, 0.95, 0.045), gold, Vector3(0.62, 1.18, -0.08))
+    sword.rotation.z = -0.24
+    _box(hero_visual, Vector3(0.38, 0.07, 0.10), leather, Vector3(0.62, 0.72, -0.08))
+
     var camera := Camera3D.new()
-    camera.position = Vector3(0, 6.5, 9)
-    camera.rotation_degrees = Vector3(-30, 0, 0)
+    camera.position = Vector3(0, 5.0, 8.8)
+    camera.rotation_degrees = Vector3(-25, 0, 0)
     camera.current = true
+    camera.fov = 68
     hero.add_child(camera)
+
+func _create_enemy(pos: Vector3) -> void:
+    var enemy := Node3D.new()
+    enemy.position = pos
+    add_child(enemy)
+    var body := CapsuleMesh.new()
+    body.radius = 0.38
+    body.height = 1.45
+    _add_mesh(enemy, body, _mat(Color(0.20, 0.12, 0.16), 0.6, 0.2), Vector3(0, 0.95, 0))
+    var skull := SphereMesh.new()
+    skull.radius = 0.28
+    skull.height = 0.48
+    _add_mesh(enemy, skull, _mat(Color(0.62, 0.58, 0.47)), Vector3(0, 1.9, 0))
+    for side in [-1.0, 1.0]:
+        var horn := PrismMesh.new()
+        horn.size = Vector3(0.18, 0.55, 0.18)
+        var hn := _add_mesh(enemy, horn, _mat(Color(0.62, 0.58, 0.47)), Vector3(side * 0.2, 2.22, 0))
+        hn.rotation.z = side * -0.35
 
 func _create_hud() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
-
+    var panel := PanelContainer.new()
+    panel.position = Vector2(14, 14)
+    panel.size = Vector2(330, 92)
+    layer.add_child(panel)
+    var vbox := VBoxContainer.new()
+    panel.add_child(vbox)
     status_label = Label.new()
-    status_label.text = "ETERNAL REALMS"
-    status_label.position = Vector2(20, 20)
-    layer.add_child(status_label)
-
+    status_label.text = "ETERNAL REALMS  •  AVVENTURA"
+    status_label.add_theme_font_size_override("font_size", 17)
+    vbox.add_child(status_label)
+    var hp := Label.new()
+    hp.text = "VITALITÀ"
+    hp.add_theme_font_size_override("font_size", 12)
+    vbox.add_child(hp)
+    var bar_bg := ColorRect.new()
+    bar_bg.color = Color(0.12, 0.08, 0.08)
+    bar_bg.custom_minimum_size = Vector2(290, 12)
+    vbox.add_child(bar_bg)
+    var bar := ColorRect.new()
+    bar.color = Color(0.68, 0.12, 0.15)
+    bar.size = Vector2(290, 12)
+    bar_bg.add_child(bar)
     var attack := Button.new()
-    attack.text = "ATTACCO"
-    attack.position = Vector2(510, 1060)
+    attack.text = "⚔  ATTACCA"
+    attack.position = Vector2(500, 1080)
     attack.size = Vector2(190, 110)
+    attack.add_theme_font_size_override("font_size", 20)
     attack.pressed.connect(_attack)
     layer.add_child(attack)
-
     var help := Label.new()
-    help.text = "Trascina a sinistra per muoverti"
-    help.position = Vector2(16, 1120)
+    help.text = "TRASCINA A SINISTRA PER MUOVERTI"
+    help.position = Vector2(18, 1190)
+    help.add_theme_font_size_override("font_size", 12)
     layer.add_child(help)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -99,40 +258,38 @@ func _unhandled_input(event: InputEvent) -> void:
         elif event.index == move_touch_id:
             move_touch_id = -1
             move_vector = Vector2.ZERO
-
     elif event is InputEventScreenDrag and event.index == move_touch_id:
-        var drag_delta: Vector2 = event.position - touch_origin
-        move_vector = Vector2(
-            clampf(drag_delta.x / 85.0, -1.0, 1.0),
-            clampf(drag_delta.y / 85.0, -1.0, 1.0)
-        )
-
+        var d: Vector2 = event.position - touch_origin
+        move_vector = Vector2(clampf(d.x / 85.0, -1.0, 1.0), clampf(d.y / 85.0, -1.0, 1.0))
     elif event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
         _attack()
 
 func _physics_process(delta: float) -> void:
+    world_time += delta
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-
     if move_touch_id >= 0:
         input_dir = move_vector
-
     var direction := Vector3(input_dir.x, 0, input_dir.y)
-
     if direction.length() > 0.08:
         direction = direction.normalized()
-        hero.velocity.x = direction.x * 5.0
-        hero.velocity.z = direction.z * 5.0
+        hero.velocity.x = direction.x * 4.8
+        hero.velocity.z = direction.z * 4.8
         hero.rotation.y = atan2(direction.x, direction.z)
+        hero_visual.position.y = 0.03 + absf(sin(world_time * 10.0)) * 0.035
     else:
         hero.velocity.x = move_toward(hero.velocity.x, 0.0, 18.0 * delta)
         hero.velocity.z = move_toward(hero.velocity.z, 0.0, 18.0 * delta)
-
+        hero_visual.position.y = sin(world_time * 1.8) * 0.015
     hero.velocity.y -= 20.0 * delta
     hero.move_and_slide()
 
 func _attack() -> void:
     if attack_cooldown > 0.0:
         return
-    attack_cooldown = 0.5
-    status_label.text = "ETERNAL REALMS | Attacco!"
+    attack_cooldown = 0.55
+    status_label.text = "ETERNAL REALMS  •  ATTACCO!"
+    var base_rotation := hero_visual.rotation.y
+    var tween := create_tween()
+    tween.tween_property(hero_visual, "rotation:y", base_rotation + 0.65, 0.12)
+    tween.tween_property(hero_visual, "rotation:y", base_rotation, 0.18)
