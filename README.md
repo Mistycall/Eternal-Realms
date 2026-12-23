@@ -26,3 +26,10 @@ Prototipo 3D sperimentale: ramo `prototype-3d-reference`. Include telecamera in 
 
 
 Combattimento automatico aggiornato: quando è attivo, il personaggio raggiunge autonomamente il nemico vicino e si orienta verso il bersaglio prima di attaccare.
+
+
+## Controlli 3D – aggiornamento camera e movimento
+
+- Movimento con accelerazione e frenata progressive e rotazione graduale del personaggio.
+- Telecamera in terza persona indipendente dalla rotazione del personaggio, con inseguimento morbido.
+- Trascinamento sul lato destro per ruotare la visuale; sensibilità regolata e inclinazione verticale ampliata.
