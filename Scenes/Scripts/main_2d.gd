@@ -49,6 +49,7 @@ const JOYSTICK_RADIUS := 76.0
 const ATTACK_RADIUS := 58.0
 const SKILL_RADIUS := 48.0
 const HERO_SPRITE: Texture2D = preload("res://Assets/hero_ranger.svg")
+const TREE_SPRITE: Texture2D = preload("res://Assets/tree_oak.svg")
 const ENEMY_SPRITES: Array[Texture2D] = [
     preload("res://Assets/enemy_mossling.svg"),
     preload("res://Assets/enemy_crystal_guardian.svg"),
@@ -511,13 +512,11 @@ func _draw_trees(size: Vector2, camera_offset: Vector2) -> void:
             if abs(x) < 2:
                 continue
             var p := Vector2(x * 145.0, y * 145.0) + camera_offset + Vector2(0, 24)
-            if p.x < -70 or p.x > size.x + 70 or p.y < -80 or p.y > size.y + 80:
+            if p.x < -85 or p.x > size.x + 85 or p.y < -85 or p.y > size.y + 85:
                 continue
-            draw_circle(p + Vector2(4, 9), 28, Color(0.025, 0.045, 0.035, 0.5))
-            draw_circle(p, 29, Color("#243d2b"))
-            draw_circle(p + Vector2(-8, -8), 20, Color("#35543a"))
-            draw_circle(p + Vector2(7, -13), 12, Color("#496846"))
-            draw_circle(p + Vector2(-8, -12), 4, Color("#7d9360"))
+            var scale_factor := 0.78 + fposmod(float(x * 13 + y * 7), 5.0) * 0.09
+            var tree_size := Vector2(112, 112) * scale_factor
+            draw_texture_rect(TREE_SPRITE, Rect2(p - tree_size * 0.5, tree_size), false)
 
 func _draw_crystals(size: Vector2, camera_offset: Vector2) -> void:
     for raw in [Vector2(-330, -250), Vector2(340, 210), Vector2(-370, 340), Vector2(390, -380)]:
