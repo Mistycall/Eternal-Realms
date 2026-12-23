@@ -363,6 +363,7 @@ func _draw() -> void:
     _draw_crystals(size, camera_offset)
     _draw_landmarks(size, camera_offset)
     _draw_forest_details(size, camera_offset)
+    _draw_ambient_lights(size, camera_offset)
 
     if enemy_hp > 0.0:
         _draw_enemy(center + enemy_pos - player_pos)
@@ -594,3 +595,37 @@ func _draw_minimap(center: Vector2, radius: float) -> void:
         var enemy_delta: Vector2 = (enemy_pos - player_pos) / 5.0
         if enemy_delta.length() < radius - 8.0:
             draw_circle(center + enemy_delta, 4.0, Color("#e66c64"))
+
+
+func _draw_ambient_lights(size: Vector2, camera_offset: Vector2) -> void:
+    # Lucciole e pulviscolo magico: piccoli dettagli animati, economici da renderizzare.
+    for i in range(24):
+        var seed := float(i)
+        var base := Vector2(
+            fposmod(seed * 197.0, 1080.0) - 540.0,
+            fposmod(seed * 283.0, 1540.0) - 770.0
+        )
+        var drift := Vector2(
+            sin(world_clock * 0.72 + seed * 1.7) * 13.0,
+            cos(world_clock * 0.58 + seed * 2.1) * 17.0
+        )
+        var p := base + drift + camera_offset
+        if p.x < -18.0 or p.x > size.x + 18.0 or p.y < -18.0 or p.y > size.y + 18.0:
+            continue
+        if absf(base.x) < 112.0 and absf(base.y) < 105.0:
+            continue
+        var pulse := 0.35 + (sin(world_clock * 2.4 + seed * 2.7) + 1.0) * 0.30
+        var glow_color := Color("#b7e9a1", pulse)
+        if i % 3 == 0:
+            glow_color = Color("#a6dcf2", pulse * 0.9)
+        draw_circle(p, 5.0 + pulse * 2.0, Color(glow_color.r, glow_color.g, glow_color.b, pulse * 0.12))
+        draw_circle(p, 1.4 + pulse, glow_color)
+        draw_circle(p + Vector2(-1, -1), 0.8, Color(1.0, 0.96, 0.76, pulse))
+    # Riflessi magici attorno ai cristalli.
+    for raw in [Vector2(-330, -250), Vector2(340, 210), Vector2(-370, 340), Vector2(390, -380)]:
+        var p: Vector2 = raw + camera_offset
+        if p.x < -55.0 or p.x > size.x + 55.0 or p.y < -55.0 or p.y > size.y + 55.0:
+            continue
+        var glow := 0.16 + (sin(world_clock * 2.0 + raw.x * 0.01) + 1.0) * 0.10
+        draw_circle(p, 29.0 + sin(world_clock * 1.8) * 3.0, Color(0.20, 0.72, 0.86, glow * 0.22))
+        draw_arc(p, 20.0 + sin(world_clock * 2.4) * 2.0, world_clock * 0.35, world_clock * 0.35 + PI * 1.25, 28, Color(0.54, 0.91, 0.95, glow), 1.5)
