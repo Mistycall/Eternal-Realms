@@ -25,6 +25,13 @@ var hero_level := 1
 var xp_label: Label
 var restart_button: Button
 var is_dead := false
+var armor_material: StandardMaterial3D
+var skin_material: StandardMaterial3D
+var hero_speed := 4.8
+var hero_damage := 34.0
+var race_select: OptionButton
+var class_select: OptionButton
+var build_label: Label
 
 func _ready() -> void:
     _create_world()
@@ -198,9 +205,11 @@ func _create_player() -> void:
 
     hero_visual = Node3D.new()
     hero.add_child(hero_visual)
-    var armor := _mat(Color(0.15, 0.22, 0.34), 0.45, 0.45)
+    armor_material = _mat(Color(0.15, 0.22, 0.34), 0.45, 0.45)
+    var armor := armor_material
     var leather := _mat(Color(0.22, 0.12, 0.07))
-    var skin := _mat(Color(0.72, 0.49, 0.34))
+    skin_material = _mat(Color(0.72, 0.49, 0.34))
+    var skin := skin_material
     var gold := _mat(Color(0.75, 0.49, 0.15), 0.3, 0.65)
     var cape_mat := _mat(Color(0.48, 0.07, 0.10))
     var torso := CapsuleMesh.new()
@@ -317,6 +326,27 @@ func _create_hud() -> void:
     restart_button.visible = false
     restart_button.pressed.connect(_restart_game)
     layer.add_child(restart_button)
+    var build_panel := PanelContainer.new()
+    build_panel.position = Vector2(700, 14)
+    build_panel.size = Vector2(300, 180)
+    layer.add_child(build_panel)
+    var build_box := VBoxContainer.new()
+    build_panel.add_child(build_box)
+    build_label = Label.new()
+    build_label.text = "EROE: UMANO • GUERRIERO"
+    build_box.add_child(build_label)
+    race_select = OptionButton.new()
+    for race in ["Umano", "Elfo", "Elfo oscuro", "Licantropo", "Vampiro", "Non morto"]:
+        race_select.add_item(race)
+    build_box.add_child(race_select)
+    class_select = OptionButton.new()
+    for hero_class in ["Guerriero", "Mago", "Paladino", "Assassino", "Druido"]:
+        class_select.add_item(hero_class)
+    build_box.add_child(class_select)
+    var apply_build := Button.new()
+    apply_build.text = "APPLICA PERSONAGGIO"
+    apply_build.pressed.connect(_apply_character_build)
+    build_box.add_child(apply_build)
     var help := Label.new()
     help.text = "TRASCINA A SINISTRA PER MUOVERTI"
     help.position = Vector2(18, 1190)
@@ -352,8 +382,8 @@ func _physics_process(delta: float) -> void:
     var direction := Vector3(input_dir.x, 0, input_dir.y)
     if direction.length() > 0.08:
         direction = direction.normalized()
-        hero.velocity.x = direction.x * 4.8
-        hero.velocity.z = direction.z * 4.8
+        hero.velocity.x = direction.x * hero_speed
+        hero.velocity.z = direction.z * hero_speed
         hero.rotation.y = atan2(direction.x, direction.z)
         hero_visual.position.y = 0.03 + absf(sin(world_time * 10.0)) * 0.035
         left_arm.rotation.x = sin(world_time * 10.0) * 0.48
@@ -413,6 +443,47 @@ func _physics_process(delta: float) -> void:
                 status_label.text = "NEMICO SCONFITTO! +50 XP"
             xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
 
+func _apply_character_build() -> void:
+    var race := race_select.get_item_text(race_select.selected)
+    var hero_class := class_select.get_item_text(class_select.selected)
+    var race_colors := {
+        "Umano": Color(0.72, 0.49, 0.34),
+        "Elfo": Color(0.48, 0.68, 0.52),
+        "Elfo oscuro": Color(0.30, 0.24, 0.42),
+        "Licantropo": Color(0.48, 0.34, 0.25),
+        "Vampiro": Color(0.78, 0.72, 0.70),
+        "Non morto": Color(0.48, 0.58, 0.43)
+    }
+    var armor_colors := {
+        "Guerriero": Color(0.15, 0.22, 0.34),
+        "Mago": Color(0.22, 0.12, 0.42),
+        "Paladino": Color(0.58, 0.48, 0.20),
+        "Assassino": Color(0.12, 0.14, 0.18),
+        "Druido": Color(0.16, 0.32, 0.18)
+    }
+    skin_material.albedo_color = race_colors[race]
+    armor_material.albedo_color = armor_colors[hero_class]
+    hero_speed = 4.8
+    hero_damage = 34.0
+    match hero_class:
+        "Guerriero":
+            hero_damage = 42.0
+        "Mago":
+            hero_damage = 50.0
+            hero_speed = 4.4
+        "Paladino":
+            hero_hp = minf(120.0, hero_hp + 20.0)
+        "Assassino":
+            hero_speed = 5.8
+            hero_damage = 30.0
+        "Druido":
+            hero_hp = minf(120.0, hero_hp + 10.0)
+            hero_speed = 5.0
+    build_label.text = "EROE: %s • %s" % [race.to_upper(), hero_class.to_upper()]
+    status_label.text = "PERSONAGGIO AGGIORNATO"
+    if health_fill:
+        health_fill.size.x = 290.0 * minf(hero_hp, 100.0) / 100.0
+
 func _restart_game() -> void:
     hero_hp = 100.0
     enemy_hp = 100.0
@@ -436,7 +507,7 @@ func _attack() -> void:
     attack_anim = 0.28
     status_label.text = "ETERNAL REALMS  •  ATTACCO!"
     if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 3.2:
-        enemy_hp = maxf(0.0, enemy_hp - 34.0)
+        enemy_hp = maxf(0.0, enemy_hp - hero_damage)
         if enemy_hp_fill:
             enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
         if enemy_hp <= 0.0:
