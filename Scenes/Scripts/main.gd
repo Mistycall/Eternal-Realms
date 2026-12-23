@@ -341,15 +341,15 @@ func _create_hud() -> void:
     bar_bg.add_child(health_fill)
     var attack := Button.new()
     attack.text = "⚔  ATTACCA"
-    attack.position = Vector2(500, 1080)
-    attack.size = Vector2(190, 110)
+    attack.position = Vector2(380, 1080)
+    attack.size = Vector2(160, 100)
     attack.add_theme_font_size_override("font_size", 20)
     attack.pressed.connect(_attack)
     layer.add_child(attack)
     special_button = Button.new()
     special_button.text = "ABILITÀ"
-    special_button.position = Vector2(730, 1080)
-    special_button.size = Vector2(190, 110)
+    special_button.position = Vector2(550, 1080)
+    special_button.size = Vector2(160, 100)
     special_button.add_theme_font_size_override("font_size", 20)
     special_button.pressed.connect(_use_special_ability)
     layer.add_child(special_button)
@@ -385,8 +385,8 @@ func _create_hud() -> void:
     restart_button.pressed.connect(_restart_game)
     layer.add_child(restart_button)
     var build_panel := PanelContainer.new()
-    build_panel.position = Vector2(700, 14)
-    build_panel.size = Vector2(300, 180)
+    build_panel.position = Vector2(370, 14)
+    build_panel.size = Vector2(330, 180)
     layer.add_child(build_panel)
     var build_box := VBoxContainer.new()
     build_panel.add_child(build_box)
@@ -624,9 +624,13 @@ func _grant_monster_rewards() -> void:
     gold_coins += 10
     inventory_items.append("Pozione minore")
     quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
-    if monster_kills >= 3:
+    if monster_kills == 3:
         quest_label.text = "MISSIONE COMPLETATA! Ricompensa: 30 oro"
         gold_coins += 30
+    elif monster_kills < 3:
+        enemy_hp = 100.0
+        _create_enemy(Vector3(-3.8 if monster_kills % 2 == 1 else 3.8, 0, -12.0 - float(monster_kills) * 2.0))
+        status_label.text = "NUOVA CREATURA INDIVIDUATA"
     _refresh_inventory()
 
 func _refresh_inventory() -> void:
