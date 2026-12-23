@@ -22,6 +22,9 @@ var skill_anim_timer := 0.0
 var enemy_hit_flash := 0.0
 var enemy_attack_anim := 0.0
 var enemy_variant := 0
+var enemy_damage := 9.0
+var enemy_attack_interval := 1.15
+var enemy_attack_range := 43.0
 var xp := 0
 var level := 1
 var gold := 0
@@ -75,15 +78,15 @@ func _process(delta: float) -> void:
         if enemy_hp > 0.0:
             var to_player := player_pos - enemy_pos
             var distance := to_player.length()
-            if distance > 43.0:
+            if distance > enemy_attack_range:
                 enemy_pos += to_player.normalized() * enemy_speed * delta
             elif enemy_attack_timer <= 0.0:
-                enemy_attack_timer = 1.15
+                enemy_attack_timer = enemy_attack_interval
                 enemy_attack_anim = 0.28
-                player_hp = maxf(0.0, player_hp - 9.0)
+                player_hp = maxf(0.0, player_hp - enemy_damage)
                 _save_progress()
                 hit_flash = 0.18
-                _float_text("-9 VITA", Color(1.0, 0.32, 0.28))
+                _float_text("-%d VITA" % int(enemy_damage), Color(1.0, 0.32, 0.28))
                 if player_hp <= 0.0:
                     is_dead = true
                     _float_text("EROE SCONFITTO", Color(1.0, 0.45, 0.32))
@@ -245,7 +248,20 @@ func _spawn_enemy() -> void:
     enemy_variant = kills % 3
     enemy_max_hp = 100.0 + float(kills % 3) * 25.0
     enemy_hp = enemy_max_hp
-    enemy_speed = 78.0 + float(kills % 3) * 9.0
+    enemy_speed = 78.0
+    enemy_damage = 9.0
+    enemy_attack_interval = 1.15
+    enemy_attack_range = 43.0
+    if enemy_variant == 1:
+        enemy_speed = 66.0
+        enemy_damage = 14.0
+        enemy_attack_interval = 1.45
+        enemy_attack_range = 50.0
+    elif enemy_variant == 2:
+        enemy_speed = 112.0
+        enemy_damage = 7.0
+        enemy_attack_interval = 0.78
+        enemy_attack_range = 39.0
     enemy_attack_timer = 0.7
 
 func _float_text(message: String, color: Color) -> void:
