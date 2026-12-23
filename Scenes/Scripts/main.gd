@@ -337,6 +337,13 @@ func _create_player() -> void:
     torso.radius = 0.34
     torso.height = 0.95
     _add_mesh(hero_visual, torso, armor, Vector3(0, 1.25, 0))
+    var chest_plate := CapsuleMesh.new()
+    chest_plate.radius = 0.245
+    chest_plate.height = 0.66
+    var chest_node := _add_mesh(hero_visual, chest_plate, _mat(Color(0.25, 0.34, 0.48), 0.32, 0.72), Vector3(0, 1.34, -0.245))
+    chest_node.scale = Vector3(1.0, 1.0, 0.34)
+    var belt := _box(hero_visual, Vector3(0.62, 0.12, 0.43), leather, Vector3(0, 0.88, 0))
+    var belt_buckle := _box(hero_visual, Vector3(0.13, 0.15, 0.06), gold, Vector3(0, 0.89, -0.24))
     var head := SphereMesh.new()
     head.radius = 0.23
     head.height = 0.46
@@ -364,7 +371,11 @@ func _create_player() -> void:
             right_leg = leg_node
         var shoulder := SphereMesh.new()
         shoulder.radius = 0.2
-        _add_mesh(hero_visual, shoulder, gold, Vector3(side * 0.42, 1.58, 0))
+        var shoulder_node := _add_mesh(hero_visual, shoulder, gold, Vector3(side * 0.42, 1.58, 0))
+        shoulder_node.scale = Vector3(1.25, 0.78, 1.0)
+        var forearm_guard := _box(hero_visual, Vector3(0.22, 0.34, 0.25), _mat(Color(0.18, 0.25, 0.36), 0.38, 0.55), Vector3(side * 0.48, 0.98, -0.02))
+        forearm_guard.rotation.z = side * -0.16
+        var boot := _box(hero_visual, Vector3(0.32, 0.24, 0.42), leather, Vector3(side * 0.19, 0.16, -0.06))
     var cape := _box(hero_visual, Vector3(0.62, 0.85, 0.09), cape_mat, Vector3(0, 1.15, 0.30))
     cape.rotation.x = -0.12
     sword_node = _box(hero_visual, Vector3(0.09, 0.95, 0.045), gold, Vector3(0.62, 1.18, -0.08))
@@ -442,8 +453,25 @@ func _create_enemy(pos: Vector3) -> void:
     for side in [-1.0, 1.0]:
         var horn := PrismMesh.new()
         horn.size = Vector3(0.18, 0.55, 0.18)
-        var hn := _add_mesh(enemy, horn, _mat(head_color), Vector3(side * 0.2, 2.22, 0))
+        var hn := _add_mesh(enemy, horn, _mat(head_color, 0.45, 0.3), Vector3(side * 0.2, 2.22, 0))
         hn.rotation.z = side * -0.35
+        var eye := SphereMesh.new()
+        eye.radius = 0.055
+        eye.height = 0.07
+        var eye_mat := _mat(Color(1.0, 0.18, 0.035), 0.2, 0.1)
+        eye_mat.emission_enabled = true
+        eye_mat.emission = Color(1.0, 0.045, 0.008)
+        eye_mat.emission_energy_multiplier = 2.2
+        _add_mesh(enemy, eye, eye_mat, Vector3(side * 0.105, 1.96, -0.245))
+        var shoulder_mesh := SphereMesh.new()
+        shoulder_mesh.radius = 0.27 if enemy_kind != "brute" else 0.36
+        var shoulder_node := _add_mesh(enemy, shoulder_mesh, _mat(body_color.darkened(0.22), 0.72, 0.18), Vector3(side * 0.43, 1.42, 0))
+        shoulder_node.scale = Vector3(1.2, 0.8, 0.95)
+        var arm_mesh := CapsuleMesh.new()
+        arm_mesh.radius = 0.12 if enemy_kind != "brute" else 0.17
+        arm_mesh.height = 0.72
+        var arm_node := _add_mesh(enemy, arm_mesh, _mat(body_color.lightened(0.08)), Vector3(side * 0.48, 0.92, 0))
+        arm_node.rotation.z = side * -0.22
     var hp_back := BoxMesh.new()
     hp_back.size = Vector3(1.0, 0.09, 0.06)
     _add_mesh(enemy, hp_back, _mat(Color(0.08, 0.04, 0.04)), Vector3(0, 2.62, 0))
