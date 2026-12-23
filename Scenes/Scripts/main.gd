@@ -40,6 +40,10 @@ var hero_class_name := "Guerriero"
 var gold_coins := 0
 var monster_kills := 0
 var inventory_items: Array[String] = []
+var equipped_weapon := ""
+var equipped_armor := ""
+var weapon_bonus := 0.0
+var armor_reduction := 0.0
 var inventory_label: Label
 var quest_label: Label
 var inventory_panel: PanelContainer
@@ -430,9 +434,19 @@ func _create_hud() -> void:
     inventory_panel.size = Vector2(300, 180)
     inventory_panel.visible = false
     layer.add_child(inventory_panel)
+    var inventory_box := VBoxContainer.new()
+    inventory_panel.add_child(inventory_box)
     inventory_label = Label.new()
     inventory_label.text = "INVENTARIO\\nVuoto"
-    inventory_panel.add_child(inventory_label)
+    inventory_box.add_child(inventory_label)
+    var equip_weapon_button := Button.new()
+    equip_weapon_button.text = "EQUIPAGGIA ARMA"
+    equip_weapon_button.pressed.connect(_equip_weapon)
+    inventory_box.add_child(equip_weapon_button)
+    var equip_armor_button := Button.new()
+    equip_armor_button.text = "EQUIPAGGIA ARMATURA"
+    equip_armor_button.pressed.connect(_equip_armor)
+    inventory_box.add_child(equip_armor_button)
     xp_label = Label.new()
     xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
     xp_label.position = Vector2(14, 112)
@@ -553,7 +567,7 @@ func _physics_process(delta: float) -> void:
         enemy_attack_timer = maxf(0.0, enemy_attack_timer - delta)
         if distance < 1.9 and enemy_attack_timer <= 0.0:
             enemy_attack_timer = 1.5
-            hero_hp = maxf(0.0, hero_hp - 8.0)
+            hero_hp = maxf(0.0, hero_hp - maxf(1.0, 8.0 - armor_reduction))
             if health_fill:
                 health_fill.size.x = 290.0 * hero_hp / 100.0
             status_label.text = "ATTENZIONE! IL NEMICO TI ATTACCA"
@@ -699,6 +713,10 @@ func _grant_monster_rewards() -> void:
     monster_kills += 1
     gold_coins += 10
     inventory_items.append("Pozione minore")
+    if monster_kills == 1 and not inventory_items.has("Spada del viandante"):
+        inventory_items.append("Spada del viandante")
+    elif monster_kills == 2 and not inventory_items.has("Corazza rinforzata"):
+        inventory_items.append("Corazza rinforzata")
     quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
     if monster_kills == 3:
         quest_label.text = "MISSIONE COMPLETATA! Ricompensa: 30 oro"
@@ -719,7 +737,9 @@ func _save_progress() -> void:
         "hero_hp": hero_hp,
         "race": race_select.get_item_text(race_select.selected) if race_select else "Umano",
         "hero_class": class_select.get_item_text(class_select.selected) if class_select else "Guerriero",
-        "inventory_items": inventory_items
+        "inventory_items": inventory_items,
+        "equipped_weapon": equipped_weapon,
+        "equipped_armor": equipped_armor
     }
     var file := FileAccess.open("user://eternal_realms_save.json", FileAccess.WRITE)
     if file:
@@ -753,7 +773,10 @@ func _load_progress() -> void:
     inventory_items.clear()
     for item in parsed.get("inventory_items", []):
         inventory_items.append(str(item))
+    equipped_weapon = str(parsed.get("equipped_weapon", ""))
+    equipped_armor = str(parsed.get("equipped_armor", ""))
     _apply_character_build()
+    _apply_equipment_stats()
     hero_hp = clampf(float(parsed.get("hero_hp", 100.0)), 1.0, 100.0)
     if health_fill:
         health_fill.size.x = 290.0 * hero_hp / 100.0
@@ -762,9 +785,39 @@ func _load_progress() -> void:
     _refresh_inventory()
     status_label.text = "PROGRESSI RIPRISTINATI"
 
+func _apply_equipment_stats() -> void:
+    weapon_bonus = 12.0 if equipped_weapon == "Spada del viandante" else 0.0
+    armor_reduction = 4.0 if equipped_armor == "Corazza rinforzata" else 0.0
+    var base_damage := 34.0
+    match hero_class_name:
+        "Guerriero": base_damage = 42.0
+        "Mago": base_damage = 50.0
+        "Assassino": base_damage = 30.0
+    hero_damage = base_damage + weapon_bonus
+
+func _equip_weapon() -> void:
+    if not inventory_items.has("Spada del viandante"):
+        status_label.text = "NON POSSIEDI UN'ARMA EQUIPAGGIABILE"
+        return
+    equipped_weapon = "Spada del viandante"
+    _apply_equipment_stats()
+    status_label.text = "SPADA DEL VIANDANTE EQUIPAGGIATA: +12 DANNO"
+    _refresh_inventory()
+    _save_progress()
+
+func _equip_armor() -> void:
+    if not inventory_items.has("Corazza rinforzata"):
+        status_label.text = "NON POSSIEDI UN'ARMATURA EQUIPAGGIABILE"
+        return
+    equipped_armor = "Corazza rinforzata"
+    _apply_equipment_stats()
+    status_label.text = "CORAZZA RINFORZATA: -4 DANNO SUBITO"
+    _refresh_inventory()
+    _save_progress()
+
 func _refresh_inventory() -> void:
     if inventory_label:
-        var contents := "INVENTARIO\\nOro: %d\\n" % gold_coins
+        var contents := "INVENTARIO\\nOro: %d\\nArma: %s\\nArmatura: %s\\n" % [gold_coins, equipped_weapon if equipped_weapon != "" else "Nessuna", equipped_armor if equipped_armor != "" else "Nessuna"]
         for item in inventory_items:
             contents += "• %s\\n" % item
         inventory_label.text = contents
