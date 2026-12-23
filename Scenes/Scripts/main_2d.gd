@@ -70,10 +70,11 @@ func _process(delta: float) -> void:
     if not is_dead and not menu_open:
         var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
         var direction := move_vector if move_touch_id >= 0 else keyboard
-        if direction.length() > 0.12:
+        var movement_strength := clampf(direction.length(), 0.0, 1.0)
+        if movement_strength > 0.12:
             direction = direction.normalized()
             player_facing = direction
-            player_pos += direction * player_speed * delta
+            player_pos += direction * player_speed * movement_strength * delta
 
         if enemy_hp > 0.0:
             var to_player := player_pos - enemy_pos
