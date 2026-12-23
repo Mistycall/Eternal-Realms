@@ -8,6 +8,17 @@ var move_vector := Vector2.ZERO
 var touch_origin := Vector2.ZERO
 var attack_cooldown := 0.0
 var world_time := 0.0
+var left_arm: MeshInstance3D
+var right_arm: MeshInstance3D
+var left_leg: MeshInstance3D
+var right_leg: MeshInstance3D
+var sword_node: MeshInstance3D
+var enemy_node: Node3D
+var enemy_hp := 100.0
+var hero_hp := 100.0
+var enemy_attack_timer := 0.0
+var health_fill: ColorRect
+var attack_anim := 0.0
 
 func _ready() -> void:
     _create_world()
@@ -208,14 +219,20 @@ func _create_player() -> void:
         var leg := CapsuleMesh.new()
         leg.radius = 0.15
         leg.height = 0.72
-        _add_mesh(hero_visual, leg, leather, Vector3(side * 0.19, 0.48, 0))
+        var leg_node := _add_mesh(hero_visual, leg, leather, Vector3(side * 0.19, 0.48, 0))
+        if side < 0:
+            left_arm = an
+            left_leg = leg_node
+        else:
+            right_arm = an
+            right_leg = leg_node
         var shoulder := SphereMesh.new()
         shoulder.radius = 0.2
         _add_mesh(hero_visual, shoulder, gold, Vector3(side * 0.42, 1.58, 0))
     var cape := _box(hero_visual, Vector3(0.62, 0.85, 0.09), cape_mat, Vector3(0, 1.15, 0.30))
     cape.rotation.x = -0.12
-    var sword := _box(hero_visual, Vector3(0.09, 0.95, 0.045), gold, Vector3(0.62, 1.18, -0.08))
-    sword.rotation.z = -0.24
+    sword_node = _box(hero_visual, Vector3(0.09, 0.95, 0.045), gold, Vector3(0.62, 1.18, -0.08))
+    sword_node.rotation.z = -0.24
     _box(hero_visual, Vector3(0.38, 0.07, 0.10), leather, Vector3(0.62, 0.72, -0.08))
 
     var camera := Camera3D.new()
@@ -227,6 +244,7 @@ func _create_player() -> void:
 
 func _create_enemy(pos: Vector3) -> void:
     var enemy := Node3D.new()
+    enemy_node = enemy
     enemy.position = pos
     add_child(enemy)
     var body := CapsuleMesh.new()
@@ -264,10 +282,10 @@ func _create_hud() -> void:
     bar_bg.color = Color(0.12, 0.08, 0.08)
     bar_bg.custom_minimum_size = Vector2(290, 12)
     vbox.add_child(bar_bg)
-    var bar := ColorRect.new()
-    bar.color = Color(0.68, 0.12, 0.15)
-    bar.size = Vector2(290, 12)
-    bar_bg.add_child(bar)
+    health_fill = ColorRect.new()
+    health_fill.color = Color(0.68, 0.12, 0.15)
+    health_fill.size = Vector2(290, 12)
+    bar_bg.add_child(health_fill)
     var attack := Button.new()
     attack.text = "⚔  ATTACCA"
     attack.position = Vector2(500, 1080)
@@ -312,18 +330,56 @@ func _physics_process(delta: float) -> void:
         hero.velocity.z = direction.z * 4.8
         hero.rotation.y = atan2(direction.x, direction.z)
         hero_visual.position.y = 0.03 + absf(sin(world_time * 10.0)) * 0.035
+        left_arm.rotation.x = sin(world_time * 10.0) * 0.48
+        right_arm.rotation.x = -sin(world_time * 10.0) * 0.48
+        left_leg.rotation.x = -sin(world_time * 10.0) * 0.42
+        right_leg.rotation.x = sin(world_time * 10.0) * 0.42
     else:
         hero.velocity.x = move_toward(hero.velocity.x, 0.0, 18.0 * delta)
         hero.velocity.z = move_toward(hero.velocity.z, 0.0, 18.0 * delta)
         hero_visual.position.y = sin(world_time * 1.8) * 0.015
+        left_arm.rotation.x = sin(world_time * 1.8) * 0.035
+        right_arm.rotation.x = -sin(world_time * 1.8) * 0.035
+        left_leg.rotation.x = 0.0
+        right_leg.rotation.x = 0.0
     hero.velocity.y -= 20.0 * delta
     hero.move_and_slide()
+
+    if attack_anim > 0.0:
+        attack_anim = maxf(0.0, attack_anim - delta)
+        if sword_node:
+            sword_node.rotation.z = lerpf(-0.24, -2.0, 1.0 - attack_anim / 0.28)
+    elif sword_node:
+        sword_node.rotation.z = lerpf(sword_node.rotation.z, -0.24, delta * 12.0)
+
+    if enemy_node and is_instance_valid(enemy_node):
+        var to_hero := hero.global_position - enemy_node.global_position
+        var distance := to_hero.length()
+        if distance > 1.65 and distance < 15.0:
+            var chase := Vector3(to_hero.x, 0, to_hero.z).normalized()
+            enemy_node.position += chase * delta * 1.65
+            enemy_node.rotation.y = atan2(chase.x, chase.z)
+        enemy_attack_timer = maxf(0.0, enemy_attack_timer - delta)
+        if distance < 1.9 and enemy_attack_timer <= 0.0:
+            enemy_attack_timer = 1.5
+            hero_hp = maxf(0.0, hero_hp - 8.0)
+            if health_fill:
+                health_fill.size.x = 290.0 * hero_hp / 100.0
+            status_label.text = "ATTENZIONE! IL NEMICO TI ATTACCA"
+        if enemy_hp <= 0.0:
+            enemy_node.queue_free()
+            enemy_node = null
 
 func _attack() -> void:
     if attack_cooldown > 0.0:
         return
     attack_cooldown = 0.55
+    attack_anim = 0.28
     status_label.text = "ETERNAL REALMS  •  ATTACCO!"
+    if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 3.2:
+        enemy_hp = maxf(0.0, enemy_hp - 34.0)
+        if enemy_hp <= 0.0:
+            status_label.text = "NEMICO SCONFITTO!
     var base_rotation := hero_visual.rotation.y
     var tween := create_tween()
     tween.tween_property(hero_visual, "rotation:y", base_rotation + 0.65, 0.12)
