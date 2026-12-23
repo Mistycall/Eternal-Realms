@@ -44,6 +44,9 @@ var quest_label: Label
 var inventory_panel: PanelContainer
 var dungeon_marker: MeshInstance3D
 var dungeon_notice_cooldown := 0.0
+var dungeon_active := false
+var dungeon_arena_position := Vector3(40, 0, -25)
+var dungeon_exit_marker: MeshInstance3D
 
 func _ready() -> void:
     _create_world()
@@ -185,6 +188,54 @@ func _create_dungeon_gate() -> void:
     var core := _add_mesh(gate, CylinderMesh.new(), portal_mat, Vector3(0, 1.7, 0))
     core.scale = Vector3(1.15, 0.08, 1.15)
     dungeon_marker = portal
+    _create_dungeon_arena()
+
+func _create_dungeon_arena() -> void:
+    var arena := Node3D.new()
+    arena.position = dungeon_arena_position
+    add_child(arena)
+    var stone_mat := _mat(Color(0.16, 0.18, 0.24), 0.92, 0.12)
+    var floor_mat := _mat(Color(0.11, 0.12, 0.17), 0.95)
+    _box(arena, Vector3(22, 0.6, 22), floor_mat, Vector3(0, -0.35, 0))
+    for side in [-1.0, 1.0]:
+        _box(arena, Vector3(0.8, 6.0, 22), stone_mat, Vector3(side * 11.0, 2.7, 0))
+        _box(arena, Vector3(22, 6.0, 0.8), stone_mat, Vector3(0, 2.7, side * 11.0))
+        for z in [-7.0, 0.0, 7.0]:
+            var pillar := CylinderMesh.new()
+            pillar.top_radius = 0.55
+            pillar.bottom_radius = 0.8
+            pillar.height = 5.2
+            _add_mesh(arena, pillar, stone_mat, Vector3(side * 8.7, 2.6, z))
+    var exit_mat := _mat(Color(0.08, 0.55, 0.75), 0.25, 0.2)
+    exit_mat.emission_enabled = true
+    exit_mat.emission = Color(0.03, 0.35, 0.8)
+    var exit_ring := TorusMesh.new()
+    exit_ring.inner_radius = 0.9
+    exit_ring.outer_radius = 1.15
+    dungeon_exit_marker = _add_mesh(arena, exit_ring, exit_mat, Vector3(0, 1.5, 8.5))
+    dungeon_exit_marker.rotation.x = PI * 0.5
+
+func _enter_dungeon() -> void:
+    if dungeon_active or is_dead:
+        return
+    dungeon_active = true
+    hero.global_position = dungeon_arena_position + Vector3(0, 0.2, 6)
+    if enemy_node and is_instance_valid(enemy_node):
+        enemy_node.queue_free()
+    enemy_hp = 250.0
+    _create_enemy(dungeon_arena_position + Vector3(0, 0, -5))
+    enemy_node.scale = Vector3(1.7, 1.7, 1.7)
+    status_label.text = "DUNGEON: CUSTODE DELLE ROVINE — BOSS"
+    quest_label.text = "BOSS: sconfiggi il Custode delle Rovine"
+
+func _exit_dungeon() -> void:
+    dungeon_active = false
+    if enemy_node and is_instance_valid(enemy_node):
+        enemy_node.queue_free()
+    enemy_node = null
+    hero.global_position = Vector3(0, 0.2, -20)
+    status_label.text = "DUNGEON COMPLETATO! RICOMPENSA OTTENUTA"
+    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
 
 func _create_tree(pos: Vector3, s: float) -> void:
     var tree := Node3D.new()
@@ -434,9 +485,14 @@ func _physics_process(delta: float) -> void:
         return
     world_time += delta
     dungeon_notice_cooldown = maxf(0.0, dungeon_notice_cooldown - delta)
-    if hero.global_position.distance_to(Vector3(0, 0, -25)) < 3.0 and dungeon_notice_cooldown <= 0.0:
+    if not dungeon_active and hero.global_position.distance_to(Vector3(0, 0, -25)) < 3.0 and dungeon_notice_cooldown <= 0.0:
         dungeon_notice_cooldown = 3.0
-        status_label.text = "PORTALE DEL DUNGEON: ACCESSO IN PREPARAZIONE"
+        _enter_dungeon()
+    if dungeon_active and hero.global_position.distance_to(dungeon_arena_position + Vector3(0, 0, 8.5)) < 2.0:
+        _exit_dungeon()
+    if dungeon_active:
+        hero.global_position.x = clampf(hero.global_position.x, dungeon_arena_position.x - 9.5, dungeon_arena_position.x + 9.5)
+        hero.global_position.z = clampf(hero.global_position.z, dungeon_arena_position.z - 9.5, dungeon_arena_position.z + 9.5)
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     special_cooldown = maxf(0.0, special_cooldown - delta)
     if special_button:
@@ -620,6 +676,12 @@ func _use_special_ability() -> void:
         _grant_monster_rewards()
 
 func _grant_monster_rewards() -> void:
+    if dungeon_active:
+        gold_coins += 100
+        inventory_items.append("Reliquia del Custode")
+        _refresh_inventory()
+        _exit_dungeon()
+        return
     monster_kills += 1
     gold_coins += 10
     inventory_items.append("Pozione minore")
