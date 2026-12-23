@@ -21,6 +21,7 @@ var attack_anim_timer := 0.0
 var skill_anim_timer := 0.0
 var enemy_hit_flash := 0.0
 var enemy_attack_anim := 0.0
+var enemy_variant := 0
 var xp := 0
 var level := 1
 var gold := 0
@@ -241,6 +242,7 @@ func _defeat_enemy() -> void:
 func _spawn_enemy() -> void:
     var angle := randf() * TAU
     enemy_pos = player_pos + Vector2(cos(angle), sin(angle)) * 300.0
+    enemy_variant = kills % 3
     enemy_max_hp = 100.0 + float(kills % 3) * 25.0
     enemy_hp = enemy_max_hp
     enemy_speed = 78.0 + float(kills % 3) * 9.0
@@ -488,13 +490,38 @@ func _draw_player(p: Vector2) -> void:
 func _draw_enemy(p: Vector2) -> void:
     var enemy_bob := sin(world_clock * 5.5) * 1.8
     p += Vector2(0, enemy_bob)
+    var body_color := Color("#4b343d")
+    var head_color := Color("#9a7771")
+    var eye_color := Color("#ff6559")
+    if enemy_variant == 1:
+        body_color = Color("#344b59")
+        head_color = Color("#7799a5")
+        eye_color = Color("#72e5ef")
+    elif enemy_variant == 2:
+        body_color = Color("#51452e")
+        head_color = Color("#b49a68")
+        eye_color = Color("#ffd36a")
     draw_circle(p + Vector2(0, 23), 25, Color(0.01, 0.015, 0.02, 0.45))
-    draw_colored_polygon(PackedVector2Array([p + Vector2(-20, -8), p + Vector2(0, -22), p + Vector2(20, -8), p + Vector2(17, 24), p + Vector2(-17, 24)]), Color("#4b343d"))
-    draw_circle(p + Vector2(0, -19), 13, Color("#9a7771") if enemy_hit_flash <= 0.0 else Color("#f2c5ad"))
-    draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -24), p + Vector2(-17, -39), p + Vector2(-3, -29)]), Color("#c5a17b"))
-    draw_colored_polygon(PackedVector2Array([p + Vector2(12, -24), p + Vector2(17, -39), p + Vector2(3, -29)]), Color("#c5a17b"))
-    draw_circle(p + Vector2(-5, -20), 2.8, Color("#ff6559"))
-    draw_circle(p + Vector2(5, -20), 2.8, Color("#ff6559"))
+    if enemy_variant == 1:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-25, -9), p + Vector2(-13, -25), p + Vector2(13, -25), p + Vector2(25, -9), p + Vector2(19, 24), p + Vector2(-19, 24)]), body_color)
+    elif enemy_variant == 2:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-24, -10), p + Vector2(0, -29), p + Vector2(24, -10), p + Vector2(20, 25), p + Vector2(-20, 25)]), body_color)
+        draw_line(p + Vector2(-15, -12), p + Vector2(-30, -29), Color("#b49a68"), 6.0)
+        draw_line(p + Vector2(15, -12), p + Vector2(30, -29), Color("#b49a68"), 6.0)
+    else:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-20, -8), p + Vector2(0, -22), p + Vector2(20, -8), p + Vector2(17, 24), p + Vector2(-17, 24)]), body_color)
+    draw_circle(p + Vector2(0, -19), 13, head_color if enemy_hit_flash <= 0.0 else Color("#f2c5ad"))
+    if enemy_variant == 1:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -25), p + Vector2(-21, -42), p + Vector2(-3, -31)]), Color("#86aeb7"))
+        draw_colored_polygon(PackedVector2Array([p + Vector2(12, -25), p + Vector2(21, -42), p + Vector2(3, -31)]), Color("#86aeb7"))
+    elif enemy_variant == 2:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-10, -26), p + Vector2(-8, -45), p + Vector2(0, -29)]), Color("#d0b77d"))
+        draw_colored_polygon(PackedVector2Array([p + Vector2(10, -26), p + Vector2(8, -45), p + Vector2(0, -29)]), Color("#d0b77d"))
+    else:
+        draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -24), p + Vector2(-17, -39), p + Vector2(-3, -29)]), Color("#c5a17b"))
+        draw_colored_polygon(PackedVector2Array([p + Vector2(12, -24), p + Vector2(17, -39), p + Vector2(3, -29)]), Color("#c5a17b"))
+    draw_circle(p + Vector2(-5, -20), 2.8, eye_color)
+    draw_circle(p + Vector2(5, -20), 2.8, eye_color)
     if enemy_attack_anim > 0.0:
         draw_arc(p, 34.0, 0.2, 2.7, 24, Color("#e56c69", 0.9), 4.0)
     draw_rect(Rect2(p + Vector2(-29, -51), Vector2(58, 7)), Color("#211b20"), true, 3.0)
