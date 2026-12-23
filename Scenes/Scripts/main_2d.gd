@@ -345,19 +345,8 @@ func _draw() -> void:
         shake_offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * camera_shake_timer * 34.0
     var camera_offset := center - player_pos + shake_offset
 
-    # Radura fantasy vista dall'alto: terreno a campiture e sentiero in pietra.
-    draw_rect(Rect2(Vector2.ZERO, size), Color("#172a24"))
-    for x in range(-8, 9):
-        for y in range(-10, 11):
-            var p := Vector2(x * 112.0, y * 112.0) + camera_offset
-            if p.x < -90 or p.x > size.x + 90 or p.y < -90 or p.y > size.y + 90:
-                continue
-            var shade := 0.025 * float((x * 7 + y * 11) % 3)
-            draw_circle(p, 43.0, Color(0.12 + shade, 0.22 + shade, 0.17 + shade))
-            draw_circle(p + Vector2(18, -12), 3.0, Color("#526347"))
-            for blade in range(3):
-                var grass_pos := p + Vector2(-24 + blade * 10, 28 + (blade % 2) * 5)
-                draw_line(grass_pos, grass_pos + Vector2(-3, -9), Color("#668052", 0.72), 2.0)
+    # Terreno illustrato più luminoso, con radure e sentiero sinuoso.
+    _draw_ground(size, camera_offset)
     _draw_path(size, camera_offset)
     _draw_trees(size, camera_offset)
     _draw_crystals(size, camera_offset)
@@ -495,29 +484,105 @@ func _draw_forest_details(size: Vector2, camera_offset: Vector2) -> void:
         draw_circle(p, stone_size, Color("#8b927d"))
         draw_arc(p + Vector2(-1, -1), stone_size - 1.0, PI, TAU, 16, Color("#c0b99a", 0.65), 1.5)
 
+func _path_curve_x(world_y: float) -> float:
+    return sin(world_y * 0.00155) * 82.0 + sin(world_y * 0.00057) * 38.0
+
+func _draw_ground(size: Vector2, camera_offset: Vector2) -> void:
+    draw_rect(Rect2(Vector2.ZERO, size), Color("#78966b"))
+    for i in range(115):
+        var seed := float(i)
+        var world := Vector2(fposmod(seed * 197.3, 1500.0) - 750.0, fposmod(seed * 283.7, 2100.0) - 1050.0)
+        var p := world + camera_offset
+        if p.x < -130.0 or p.x > size.x + 130.0 or p.y < -130.0 or p.y > size.y + 130.0:
+            continue
+        var radius := 34.0 + fposmod(seed * 7.31, 52.0)
+        var tint := Color("#88a777") if int(i) % 3 == 0 else Color("#66895f")
+        if int(i) % 5 == 0:
+            tint = Color("#a0ad79")
+        draw_circle(p, radius, Color(tint.r, tint.g, tint.b, 0.20))
+        draw_circle(p + Vector2(radius * 0.25, -radius * 0.18), radius * 0.52, Color("#c0bd8b", 0.09))
+    for i in range(170):
+        var seed := float(i)
+        var world := Vector2(fposmod(seed * 131.7, 1420.0) - 710.0, fposmod(seed * 227.9, 2040.0) - 1020.0)
+        var p := world + camera_offset
+        if p.x < -12.0 or p.x > size.x + 12.0 or p.y < -12.0 or p.y > size.y + 12.0:
+            continue
+        var h := 4.0 + fposmod(seed * 1.91, 8.0)
+        draw_line(p, p + Vector2(-3, -h), Color("#526f4d", 0.72), 1.5)
+        draw_line(p + Vector2(2, 1), p + Vector2(4, -h * 0.72), Color("#a8b77c", 0.70), 1.5)
+        if int(i) % 13 == 0:
+            draw_circle(p + Vector2(3, -3), 2.7, Color("#f0d7a1"))
+            draw_circle(p + Vector2(7, -5), 1.8, Color("#f4b7a3"))
+
 func _draw_path(size: Vector2, camera_offset: Vector2) -> void:
-    var points := PackedVector2Array()
-    for i in range(-8, 9):
-        points.append(Vector2(0, i * 95.0) + camera_offset)
-    draw_polyline(points, Color("#554b3c"), 74.0, true)
-    draw_polyline(points, Color("#76694f"), 60.0, true)
-    for i in range(-12, 13):
-        var p := Vector2(0, i * 95.0) + camera_offset
-        if p.y > -30 and p.y < size.y + 30:
-            draw_circle(p + Vector2(-17, 0), 4.0, Color("#b49a6c"))
-            draw_circle(p + Vector2(16, 0), 3.0, Color("#443e35"))
+    var left_edge := PackedVector2Array()
+    var right_edge := PackedVector2Array()
+    var center_points := PackedVector2Array()
+    for i in range(-36, 37):
+        var world_y := float(i) * 48.0
+        var world_x := _path_curve_x(world_y)
+        var p := Vector2(world_x, world_y) + camera_offset
+        var tangent := Vector2(_path_curve_x(world_y + 3.0) - _path_curve_x(world_y - 3.0), 6.0).normalized()
+        var normal := Vector2(-tangent.y, tangent.x)
+        left_edge.append(p + normal * 49.0)
+        right_edge.append(p - normal * 49.0)
+        center_points.append(p)
+    var road := PackedVector2Array()
+    for p in left_edge:
+        road.append(p)
+    for i in range(right_edge.size() - 1, -1, -1):
+        road.append(right_edge[i])
+    draw_colored_polygon(road, Color("#75684e"))
+    var inner_left := PackedVector2Array()
+    var inner_right := PackedVector2Array()
+    for p in center_points:
+        var world_y := p.y - camera_offset.y
+        var tangent := Vector2(_path_curve_x(world_y + 3.0) - _path_curve_x(world_y - 3.0), 6.0).normalized()
+        var normal := Vector2(-tangent.y, tangent.x)
+        inner_left.append(p + normal * 42.0)
+        inner_right.append(p - normal * 42.0)
+    var inner_road := PackedVector2Array()
+    for p in inner_left:
+        inner_road.append(p)
+    for i in range(inner_right.size() - 1, -1, -1):
+        inner_road.append(inner_right[i])
+    draw_colored_polygon(inner_road, Color("#a08b68"))
+    draw_polyline(center_points, Color("#c0aa7e", 0.22), 2.0, true)
+    for i in range(-28, 29):
+        var world_y := float(i) * 62.0 + fposmod(float(i * 19), 23.0)
+        var side := -1.0 if i % 2 == 0 else 1.0
+        var world_x := _path_curve_x(world_y) + side * (55.0 + fposmod(float(i * 7), 24.0))
+        var p := Vector2(world_x, world_y) + camera_offset
+        if p.x > -20.0 and p.x < size.x + 20.0 and p.y > -20.0 and p.y < size.y + 20.0:
+            draw_circle(p + Vector2(2, 3), 5.0, Color("#4c5946", 0.35))
+            draw_circle(p, 4.0 + fposmod(float(i * 3), 3.0), Color("#b5aa88"))
 
 func _draw_trees(size: Vector2, camera_offset: Vector2) -> void:
-    for x in range(-5, 6):
-        for y in range(-7, 8):
-            if abs(x) < 2:
-                continue
-            var p := Vector2(x * 145.0, y * 145.0) + camera_offset + Vector2(0, 24)
-            if p.x < -85 or p.x > size.x + 85 or p.y < -85 or p.y > size.y + 85:
-                continue
-            var scale_factor := 0.78 + fposmod(float(x * 13 + y * 7), 5.0) * 0.09
-            var tree_size := Vector2(112, 112) * scale_factor
-            draw_texture_rect(TREE_SPRITE, Rect2(p - tree_size * 0.5, tree_size), false)
+    for side in [-1.0, 1.0]:
+        for row in range(-12, 13):
+            for column in range(4):
+                var seed := float(row * 17 + column * 31 + int(side) * 13)
+                var world_y := float(row) * 142.0 + sin(seed * 1.73) * 28.0
+                var distance_from_road := 145.0 + float(column) * 145.0 + sin(seed * 2.17) * 34.0
+                var world_x := _path_curve_x(world_y) + side * distance_from_road
+                var p := Vector2(world_x, world_y) + camera_offset + Vector2(0, 20)
+                if p.x < -100.0 or p.x > size.x + 100.0 or p.y < -110.0 or p.y > size.y + 110.0:
+                    continue
+                var scale_factor := 0.78 + fposmod(absf(seed * 0.37), 5.0) * 0.075
+                var tree_size := Vector2(118, 126) * scale_factor
+                draw_texture_rect(TREE_SPRITE, Rect2(p - tree_size * 0.5, tree_size), false)
+    for i in range(48):
+        var seed := float(i)
+        var world_y := fposmod(seed * 173.0, 1740.0) - 870.0
+        var side := -1.0 if i % 2 == 0 else 1.0
+        var world_x := _path_curve_x(world_y) + side * (112.0 + fposmod(seed * 11.0, 80.0))
+        var p := Vector2(world_x, world_y) + camera_offset
+        if p.x < -40.0 or p.x > size.x + 40.0 or p.y < -40.0 or p.y > size.y + 40.0:
+            continue
+        draw_circle(p + Vector2(3, 6), 18.0, Color("#425c43", 0.35))
+        draw_circle(p + Vector2(-7, 0), 13.0, Color("#527b50"))
+        draw_circle(p + Vector2(8, -5), 15.0, Color("#668d59"))
+        draw_circle(p + Vector2(1, -10), 8.0, Color("#8da96a"))
 
 func _draw_crystals(size: Vector2, camera_offset: Vector2) -> void:
     for raw in [Vector2(-330, -250), Vector2(340, 210), Vector2(-370, 340), Vector2(390, -380)]:
