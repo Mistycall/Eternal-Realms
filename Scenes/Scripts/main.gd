@@ -52,6 +52,7 @@ func _ready() -> void:
     _create_world()
     _create_player()
     _create_hud()
+    _load_progress()
 
 func _mat(c: Color, rough := 0.9, metal := 0.0) -> StandardMaterial3D:
     var m := StandardMaterial3D.new()
@@ -409,6 +410,12 @@ func _create_hud() -> void:
     quest_label.position = Vector2(14, 136)
     quest_label.add_theme_font_size_override("font_size", 14)
     layer.add_child(quest_label)
+    var save_button := Button.new()
+    save_button.text = "SALVA"
+    save_button.position = Vector2(155, 170)
+    save_button.size = Vector2(130, 58)
+    save_button.pressed.connect(_save_progress)
+    layer.add_child(save_button)
     var inventory_button := Button.new()
     inventory_button.text = "ZAINO"
     inventory_button.position = Vector2(14, 170)
@@ -680,6 +687,7 @@ func _grant_monster_rewards() -> void:
         gold_coins += 100
         inventory_items.append("Reliquia del Custode")
         _refresh_inventory()
+        _save_progress()
         _exit_dungeon()
         return
     monster_kills += 1
@@ -694,6 +702,58 @@ func _grant_monster_rewards() -> void:
         _create_enemy(Vector3(-3.8 if monster_kills % 2 == 1 else 3.8, 0, -12.0 - float(monster_kills) * 2.0))
         status_label.text = "NUOVA CREATURA INDIVIDUATA"
     _refresh_inventory()
+
+func _save_progress() -> void:
+    var data := {
+        "hero_level": hero_level,
+        "xp": xp,
+        "gold_coins": gold_coins,
+        "monster_kills": monster_kills,
+        "hero_hp": hero_hp,
+        "race": race_select.get_item_text(race_select.selected) if race_select else "Umano",
+        "hero_class": class_select.get_item_text(class_select.selected) if class_select else "Guerriero",
+        "inventory_items": inventory_items
+    }
+    var file := FileAccess.open("user://eternal_realms_save.json", FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify(data))
+        status_label.text = "PROGRESSI SALVATI"
+    else:
+        status_label.text = "ERRORE NEL SALVATAGGIO"
+
+func _load_progress() -> void:
+    if not FileAccess.file_exists("user://eternal_realms_save.json"):
+        return
+    var file := FileAccess.open("user://eternal_realms_save.json", FileAccess.READ)
+    if not file:
+        return
+    var parsed = JSON.parse_string(file.get_as_text())
+    if typeof(parsed) != TYPE_DICTIONARY:
+        return
+    hero_level = int(parsed.get("hero_level", 1))
+    xp = int(parsed.get("xp", 0))
+    gold_coins = int(parsed.get("gold_coins", 0))
+    monster_kills = int(parsed.get("monster_kills", 0))
+    hero_hp = clampf(float(parsed.get("hero_hp", 100.0)), 1.0, 100.0)
+    var saved_race := str(parsed.get("race", "Umano"))
+    var saved_class := str(parsed.get("hero_class", "Guerriero"))
+    for i in range(race_select.item_count):
+        if race_select.get_item_text(i) == saved_race:
+            race_select.select(i)
+    for i in range(class_select.item_count):
+        if class_select.get_item_text(i) == saved_class:
+            class_select.select(i)
+    inventory_items.clear()
+    for item in parsed.get("inventory_items", []):
+        inventory_items.append(str(item))
+    _apply_character_build()
+    hero_hp = clampf(float(parsed.get("hero_hp", 100.0)), 1.0, 100.0)
+    if health_fill:
+        health_fill.size.x = 290.0 * hero_hp / 100.0
+    xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
+    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
+    _refresh_inventory()
+    status_label.text = "PROGRESSI RIPRISTINATI"
 
 func _refresh_inventory() -> void:
     if inventory_label:
