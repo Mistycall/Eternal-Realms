@@ -716,6 +716,14 @@ func _physics_process(delta: float) -> void:
     if move_touch_id >= 0:
         input_dir = move_vector
     var direction := Basis(Vector3.UP, camera_yaw) * Vector3(input_dir.x, 0, input_dir.y)
+    if auto_combat and move_touch_id < 0 and input_dir.length() < 0.08 and enemy_node and is_instance_valid(enemy_node):
+        var target_offset: Vector3 = enemy_node.global_position - hero.global_position
+        target_offset.y = 0.0
+        var target_distance := target_offset.length()
+        if target_distance > 2.45 and target_distance < 18.0:
+            direction = target_offset.normalized()
+        elif target_distance <= 3.2:
+            hero.rotation.y = atan2(target_offset.x, target_offset.z)
     if direction.length() > 0.08:
         direction = direction.normalized()
         hero.velocity.x = direction.x * hero_speed
