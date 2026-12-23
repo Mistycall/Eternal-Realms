@@ -48,6 +48,12 @@ var sword_owned := false
 const JOYSTICK_RADIUS := 76.0
 const ATTACK_RADIUS := 58.0
 const SKILL_RADIUS := 48.0
+const HERO_SPRITE: Texture2D = preload("res://Assets/hero_ranger.svg")
+const ENEMY_SPRITES: Array[Texture2D] = [
+    preload("res://Assets/enemy_mossling.svg"),
+    preload("res://Assets/enemy_crystal_guardian.svg"),
+    preload("res://Assets/enemy_ember_stalker.svg")
+]
 
 func _ready() -> void:
     get_viewport().size_changed.connect(queue_redraw)
@@ -545,76 +551,33 @@ func _draw_landmarks(size: Vector2, camera_offset: Vector2) -> void:
 
 func _draw_player(p: Vector2) -> void:
     var bob := sin(world_clock * 7.0) * 2.0
+    var sprite_position := p + Vector2(0, bob)
     draw_circle(p + Vector2(0, 25), 27, Color(0.02, 0.03, 0.03, 0.48))
     if skill_anim_timer > 0.0:
         var pulse := 1.0 - skill_anim_timer / 0.55
         draw_arc(p, 42.0 + pulse * 48.0, 0, TAU, 56, Color("#65d9ee", 0.8 - pulse * 0.5), 5.0)
         draw_arc(p, 55.0 + pulse * 48.0, 0, TAU, 56, Color("#b5a0ff", 0.55 - pulse * 0.35), 2.0)
-    # Mantello, armatura e dettagli del personaggio.
-    var cape := PackedVector2Array([p + Vector2(-18, -8 + bob), p + Vector2(18, -8 + bob), p + Vector2(22, 27 + bob), p + Vector2(0, 39 + bob), p + Vector2(-22, 27 + bob)])
-    draw_colored_polygon(cape, Color("#762f3c"))
-    draw_circle(p + Vector2(0, bob), 18, Color("#b28a52"))
-    draw_circle(p + Vector2(0, -2 + bob), 14, Color("#344c65"))
-    draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -8 + bob), p + Vector2(0, -15 + bob), p + Vector2(13, -8 + bob), p + Vector2(10, 10 + bob), p + Vector2(-10, 10 + bob)]), Color("#71869a"))
-    draw_line(p + Vector2(-10, 1 + bob), p + Vector2(10, 1 + bob), Color("#d6bd83"), 3.0)
-    draw_circle(p + Vector2(0, -19 + bob), 11, Color("#c58c69"))
-    draw_arc(p + Vector2(0, -20 + bob), 12, PI, TAU, 24, Color("#e4c078"), 5.0)
-    var swing := 0.0
+    draw_texture_rect(HERO_SPRITE, Rect2(sprite_position + Vector2(-42, -51), Vector2(84, 102)), false, Color("#ffaaa0") if hit_flash > 0.0 else Color.WHITE)
     if attack_anim_timer > 0.0:
-        swing = (1.0 - attack_anim_timer / 0.24) * 1.35 - 0.55
-    var blade_dir := player_facing.rotated(swing)
-    var blade_end := p + blade_dir * (43.0 if attack_anim_timer <= 0.0 else 65.0) + Vector2(0, -4)
-    draw_line(p + blade_dir * 12.0, blade_end, Color("#6c4930"), 9.0)
-    draw_line(p + blade_dir * 12.0, blade_end, Color("#e3e7e5") if not sword_equipped else Color("#f0c86c"), 5.0)
-    draw_line(p + blade_dir * 12.0, blade_end, Color("#9fc7d6"), 1.8)
-    draw_circle(p + Vector2(-14, 8 + bob), 5.0, Color("#b58a54"))
-    draw_circle(p + Vector2(14, 8 + bob), 5.0, Color("#b58a54"))
-    if attack_anim_timer > 0.0:
-        draw_arc(p + player_facing * 30.0, 37.0, player_facing.angle() - 0.8, player_facing.angle() + 0.8, 24, Color("#f6dfaa", 0.9), 4.0)
-    draw_circle(p + Vector2(-5, -21 + bob), 2.0, Color("#2a211d"))
-    draw_circle(p + Vector2(5, -21 + bob), 2.0, Color("#2a211d"))
+        var swing := (1.0 - attack_anim_timer / 0.24) * 1.35 - 0.55
+        var blade_dir := player_facing.rotated(swing)
+        var blade_end := p + blade_dir * 66.0 + Vector2(0, -4)
+        draw_line(p + blade_dir * 15.0, blade_end, Color("#69452e"), 8.0)
+        draw_line(p + blade_dir * 15.0, blade_end, Color("#f0d18a") if sword_equipped else Color("#e5edf0"), 4.5)
+        draw_arc(p + player_facing * 30.0, 39.0, player_facing.angle() - 0.8, player_facing.angle() + 0.8, 24, Color("#f6dfaa", 0.9), 4.0)
     if hit_flash > 0.0:
-        draw_arc(p, 31.0, 0, TAU, 36, Color("#ff766e", 0.9), 4.0)
+        draw_arc(p, 39.0, 0, TAU, 36, Color("#ff766e", 0.9), 4.0)
 
 func _draw_enemy(p: Vector2) -> void:
     var enemy_bob := sin(world_clock * 5.5) * 1.8
-    p += Vector2(0, enemy_bob)
-    var body_color := Color("#4b343d")
-    var head_color := Color("#9a7771")
-    var eye_color := Color("#ff6559")
-    if enemy_variant == 1:
-        body_color = Color("#344b59")
-        head_color = Color("#7799a5")
-        eye_color = Color("#72e5ef")
-    elif enemy_variant == 2:
-        body_color = Color("#51452e")
-        head_color = Color("#b49a68")
-        eye_color = Color("#ffd36a")
-    draw_circle(p + Vector2(0, 23), 25, Color(0.01, 0.015, 0.02, 0.45))
-    if enemy_variant == 1:
-        draw_colored_polygon(PackedVector2Array([p + Vector2(-25, -9), p + Vector2(-13, -25), p + Vector2(13, -25), p + Vector2(25, -9), p + Vector2(19, 24), p + Vector2(-19, 24)]), body_color)
-    elif enemy_variant == 2:
-        draw_colored_polygon(PackedVector2Array([p + Vector2(-24, -10), p + Vector2(0, -29), p + Vector2(24, -10), p + Vector2(20, 25), p + Vector2(-20, 25)]), body_color)
-        draw_line(p + Vector2(-15, -12), p + Vector2(-30, -29), Color("#b49a68"), 6.0)
-        draw_line(p + Vector2(15, -12), p + Vector2(30, -29), Color("#b49a68"), 6.0)
-    else:
-        draw_colored_polygon(PackedVector2Array([p + Vector2(-20, -8), p + Vector2(0, -22), p + Vector2(20, -8), p + Vector2(17, 24), p + Vector2(-17, 24)]), body_color)
-    draw_circle(p + Vector2(0, -19), 13, head_color if enemy_hit_flash <= 0.0 else Color("#f2c5ad"))
-    if enemy_variant == 1:
-        draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -25), p + Vector2(-21, -42), p + Vector2(-3, -31)]), Color("#86aeb7"))
-        draw_colored_polygon(PackedVector2Array([p + Vector2(12, -25), p + Vector2(21, -42), p + Vector2(3, -31)]), Color("#86aeb7"))
-    elif enemy_variant == 2:
-        draw_colored_polygon(PackedVector2Array([p + Vector2(-10, -26), p + Vector2(-8, -45), p + Vector2(0, -29)]), Color("#d0b77d"))
-        draw_colored_polygon(PackedVector2Array([p + Vector2(10, -26), p + Vector2(8, -45), p + Vector2(0, -29)]), Color("#d0b77d"))
-    else:
-        draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -24), p + Vector2(-17, -39), p + Vector2(-3, -29)]), Color("#c5a17b"))
-        draw_colored_polygon(PackedVector2Array([p + Vector2(12, -24), p + Vector2(17, -39), p + Vector2(3, -29)]), Color("#c5a17b"))
-    draw_circle(p + Vector2(-5, -20), 2.8, eye_color)
-    draw_circle(p + Vector2(5, -20), 2.8, eye_color)
+    var sprite := ENEMY_SPRITES[clampi(enemy_variant, 0, ENEMY_SPRITES.size() - 1)]
+    draw_circle(p + Vector2(0, 23), 27, Color(0.01, 0.015, 0.02, 0.45))
+    var tint := Color("#ffc0b0") if enemy_hit_flash > 0.0 else Color.WHITE
+    draw_texture_rect(sprite, Rect2(p + Vector2(-45, -54 + enemy_bob), Vector2(90, 100)), false, tint)
     if enemy_attack_anim > 0.0:
-        draw_arc(p, 34.0, 0.2, 2.7, 24, Color("#e56c69", 0.9), 4.0)
-    draw_rect(Rect2(p + Vector2(-29, -51), Vector2(58, 7)), Color("#211b20"), true, 3.0)
-    draw_rect(Rect2(p + Vector2(-28, -50), Vector2(56.0 * enemy_hp / enemy_max_hp, 5)), Color("#c84c55"), true, 2.0)
+        draw_arc(p, 39.0, 0.2, 2.7, 24, Color("#e56c69", 0.9), 4.0)
+    draw_rect(Rect2(p + Vector2(-31, -59), Vector2(62, 7)), Color("#211b20"), true, 3.0)
+    draw_rect(Rect2(p + Vector2(-30, -58), Vector2(60.0 * enemy_hp / enemy_max_hp, 5)), Color("#c84c55"), true, 2.0)
 
 func _draw_minimap(center: Vector2, radius: float) -> void:
     # Mini-mappa stilizzata: radura, sentieri, acqua e posizione dell'eroe.
