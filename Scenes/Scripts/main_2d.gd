@@ -387,10 +387,10 @@ func _draw() -> void:
     draw_arc(Rect2(18, 142, 52, 46).get_center(), 22, 0, TAU, 40, Color("#d8c18c"), 2.0)
     draw_string(ThemeDB.fallback_font, Vector2(34, 173), "☰", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#f4e4bd"))
     # Obiettivo e valuta nella fascia inferiore sinistra.
-    draw_rect(Rect2(18, size.y - 178, 232, 66), Color("#263c34", 0.88), true, 13.0)
-    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 151), "CONTRATTO DI CACCIA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0d59a"))
-    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 128), "Sconfiggi nemici  %d/3" % quest_progress, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e5eee0"))
-    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 91), "Oro: %d   •   Pozioni: %d" % [gold, potion_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0d59a"))
+    draw_rect(Rect2(18, size.y - 420, 232, 66), Color("#263c34", 0.88), true, 13.0)
+    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 393), "CONTRATTO DI CACCIA", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0d59a"))
+    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 370), "Sconfiggi nemici  %d/3" % quest_progress, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#e5eee0"))
+    draw_string(ThemeDB.fallback_font, Vector2(30, size.y - 333), "Oro: %d   •   Pozioni: %d" % [gold, potion_count], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#f0d59a"))
     # Comandi mobili: joystick sempre visibile e due pulsanti separati.
     var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
     var joystick_base := touch_origin if move_touch_id >= 0 else joy_center
@@ -578,3 +578,20 @@ func _draw_enemy(p: Vector2) -> void:
         draw_arc(p, 34.0, 0.2, 2.7, 24, Color("#e56c69", 0.9), 4.0)
     draw_rect(Rect2(p + Vector2(-29, -51), Vector2(58, 7)), Color("#211b20"), true, 3.0)
     draw_rect(Rect2(p + Vector2(-28, -50), Vector2(56.0 * enemy_hp / enemy_max_hp, 5)), Color("#c84c55"), true, 2.0)
+
+func _draw_minimap(center: Vector2, radius: float) -> void:
+    # Mini-mappa stilizzata: radura, sentieri, acqua e posizione dell'eroe.
+    draw_circle(center, radius, Color("#6d9877"))
+    draw_circle(center + Vector2(-24, -23), 17, Color("#3d6c65"))
+    draw_circle(center + Vector2(28, 22), 21, Color("#456f59"))
+    draw_circle(center + Vector2(22, -32), 12, Color("#345e50"))
+    draw_line(center + Vector2(-radius, 8), center + Vector2(-12, 3), Color("#b5aa7d"), 10.0)
+    draw_line(center + Vector2(-12, 3), center + Vector2(13, -12), Color("#c9bd91"), 10.0)
+    draw_line(center + Vector2(13, -12), center + Vector2(radius, -24), Color("#c9bd91"), 10.0)
+    draw_line(center + Vector2(-8, radius), center + Vector2(5, 14), Color("#b9b08a"), 7.0)
+    draw_circle(center + Vector2(0, 0), 5.5, Color("#fff1b1"))
+    draw_circle(center + Vector2(0, 0), 2.5, Color("#f4a95c"))
+    if enemy_hp > 0.0:
+        var enemy_delta: Vector2 = (enemy_pos - player_pos) / 5.0
+        if enemy_delta.length() < radius - 8.0:
+            draw_circle(center + enemy_delta, 4.0, Color("#e66c64"))
