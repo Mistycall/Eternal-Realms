@@ -1,0 +1,296 @@
+extends Node2D
+
+# Eternal Realms — nuova base 2D mobile.
+# Il vecchio prototipo 3D resta nel repository come riferimento.
+
+var player_pos := Vector2.ZERO
+var player_facing := Vector2.RIGHT
+var player_speed := 245.0
+var player_hp := 100.0
+var player_max_hp := 100.0
+var enemy_pos := Vector2(180, -90)
+var enemy_hp := 100.0
+var enemy_max_hp := 100.0
+var enemy_speed := 82.0
+var enemy_attack_timer := 0.0
+var attack_timer := 0.0
+var skill_timer := 0.0
+var spawn_timer := 0.0
+var hit_flash := 0.0
+var xp := 0
+var level := 1
+var gold := 0
+var kills := 0
+var quest_progress := 0
+var quest_completions := 0
+var is_dead := false
+var move_touch_id := -1
+var touch_origin := Vector2.ZERO
+var move_vector := Vector2.ZERO
+var world_clock := 0.0
+var floating_text := ""
+var floating_timer := 0.0
+
+const JOYSTICK_RADIUS := 76.0
+const ATTACK_RADIUS := 58.0
+const SKILL_RADIUS := 48.0
+
+func _ready() -> void:
+    get_viewport().size_changed.connect(queue_redraw)
+    set_process(true)
+    queue_redraw()
+
+func _process(delta: float) -> void:
+    world_clock += delta
+    attack_timer = maxf(0.0, attack_timer - delta)
+    skill_timer = maxf(0.0, skill_timer - delta)
+    hit_flash = maxf(0.0, hit_flash - delta)
+    floating_timer = maxf(0.0, floating_timer - delta)
+    spawn_timer = maxf(0.0, spawn_timer - delta)
+
+    if not is_dead:
+        var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+        var direction := move_vector if move_touch_id >= 0 else keyboard
+        if direction.length() > 0.12:
+            direction = direction.normalized()
+            player_facing = direction
+            player_pos += direction * player_speed * delta
+
+        if enemy_hp > 0.0:
+            var to_player := player_pos - enemy_pos
+            var distance := to_player.length()
+            if distance > 43.0:
+                enemy_pos += to_player.normalized() * enemy_speed * delta
+            elif enemy_attack_timer <= 0.0:
+                enemy_attack_timer = 1.15
+                player_hp = maxf(0.0, player_hp - 9.0)
+                hit_flash = 0.18
+                _float_text("-9 VITA", Color(1.0, 0.32, 0.28))
+                if player_hp <= 0.0:
+                    is_dead = true
+                    _float_text("EROE SCONFITTO", Color(1.0, 0.45, 0.32))
+        else:
+            if spawn_timer <= 0.0:
+                _spawn_enemy()
+    else:
+        if Input.is_action_just_pressed("ui_accept"):
+            _restart()
+
+    if Input.is_action_just_pressed("ui_select"):
+        _attack()
+    if Input.is_action_just_pressed("ui_focus_next"):
+        _use_skill()
+
+    queue_redraw()
+
+func _input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        var size := get_viewport_rect().size
+        if event.pressed:
+            if event.position.y > size.y * 0.62 and event.position.x < size.x * 0.48:
+                move_touch_id = event.index
+                touch_origin = event.position
+                move_vector = Vector2.ZERO
+            elif event.position.y > size.y * 0.62 and event.position.x > size.x * 0.80:
+                _use_skill()
+            elif event.position.y > size.y * 0.62 and event.position.x > size.x * 0.57:
+                _attack()
+            elif is_dead and event.position.y > size.y * 0.42:
+                _restart()
+        elif event.index == move_touch_id:
+            move_touch_id = -1
+            move_vector = Vector2.ZERO
+    elif event is InputEventScreenDrag and event.index == move_touch_id:
+        var delta_pos: Vector2 = event.position - touch_origin
+        move_vector = Vector2(
+            clampf(delta_pos.x / JOYSTICK_RADIUS, -1.0, 1.0),
+            clampf(delta_pos.y / JOYSTICK_RADIUS, -1.0, 1.0)
+        )
+        if move_vector.length() > 1.0:
+            move_vector = move_vector.normalized()
+
+func _attack() -> void:
+    if is_dead or attack_timer > 0.0:
+        return
+    attack_timer = 0.42
+    var distance := player_pos.distance_to(enemy_pos)
+    if enemy_hp > 0.0 and distance < 112.0:
+        enemy_hp = maxf(0.0, enemy_hp - 34.0)
+        _float_text("−34", Color(1.0, 0.83, 0.45))
+        if enemy_hp <= 0.0:
+            _defeat_enemy()
+    else:
+        _float_text("FUORI PORTATA", Color(0.78, 0.82, 0.91))
+
+func _use_skill() -> void:
+    if is_dead or skill_timer > 0.0:
+        return
+    skill_timer = 8.0
+    if enemy_hp > 0.0 and player_pos.distance_to(enemy_pos) < 190.0:
+        enemy_hp = maxf(0.0, enemy_hp - 65.0)
+        _float_text("COLPO ARCANO −65", Color(0.42, 0.82, 1.0))
+        if enemy_hp <= 0.0:
+            _defeat_enemy()
+    else:
+        player_hp = minf(player_max_hp, player_hp + 22.0)
+        _float_text("RIGENERAZIONE +22", Color(0.42, 1.0, 0.68))
+
+func _defeat_enemy() -> void:
+    kills += 1
+    xp += 50
+    gold += 10
+    quest_progress += 1
+    floating_text = "NEMICO SCONFITTO  +50 XP  +10 ORO"
+    floating_timer = 1.8
+    if xp >= 100:
+        xp -= 100
+        level += 1
+        player_max_hp += 5.0
+        player_hp = player_max_hp
+        floating_text = "LIVELLO %d!" % level
+    if quest_progress >= 3:
+        quest_progress = 0
+        quest_completions += 1
+        gold += 30
+        floating_text = "CONTRATTO COMPLETATO  +30 ORO"
+    spawn_timer = 1.5
+
+func _spawn_enemy() -> void:
+    var angle := randf() * TAU
+    enemy_pos = player_pos + Vector2(cos(angle), sin(angle)) * 300.0
+    enemy_hp = enemy_max_hp + float(kills % 3) * 25.0
+    enemy_max_hp = enemy_hp
+    enemy_speed = 78.0 + float(kills % 3) * 9.0
+    enemy_attack_timer = 0.7
+
+func _float_text(message: String, color: Color) -> void:
+    floating_text = message
+    floating_timer = 1.15
+    floating_color = color
+
+var floating_color := Color.WHITE
+
+func _restart() -> void:
+    player_hp = player_max_hp
+    is_dead = false
+    enemy_hp = enemy_max_hp
+    player_pos = Vector2.ZERO
+    _spawn_enemy()
+
+func _draw() -> void:
+    var size := get_viewport_rect().size
+    var center := size * 0.5
+    var camera_offset := center - player_pos
+
+    # Radura fantasy vista dall'alto: terreno a campiture e sentiero in pietra.
+    draw_rect(Rect2(Vector2.ZERO, size), Color("#172a24"))
+    for x in range(-8, 9):
+        for y in range(-10, 11):
+            var p := Vector2(x * 112.0, y * 112.0) + camera_offset
+            if p.x < -90 or p.x > size.x + 90 or p.y < -90 or p.y > size.y + 90:
+                continue
+            var shade := 0.025 * float((x * 7 + y * 11) % 3)
+            draw_circle(p, 43.0, Color(0.12 + shade, 0.22 + shade, 0.17 + shade))
+            draw_circle(p + Vector2(18, -12), 3.0, Color("#526347"))
+    _draw_path(size, camera_offset)
+    _draw_trees(size, camera_offset)
+    _draw_crystals(size, camera_offset)
+
+    if enemy_hp > 0.0:
+        _draw_enemy(center + enemy_pos - player_pos)
+    _draw_player(center)
+
+    # HUD superiore.
+    draw_rect(Rect2(18, 18, size.x - 36, 112), Color(0.035, 0.055, 0.075, 0.92), true, 18.0)
+    draw_string(ThemeDB.fallback_font, Vector2(34, 48), "ETERNAL REALMS", HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color("#f0d7a0"))
+    draw_string(ThemeDB.fallback_font, Vector2(34, 76), "LIVELLO %d   •   %d XP   •   %d ORO" % [level, xp, gold], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("#d8e0e5"))
+    draw_rect(Rect2(34, 91, size.x - 68, 13), Color("#3b252b"), true, 6.0)
+    draw_rect(Rect2(34, 91, (size.x - 68) * player_hp / player_max_hp, 13), Color("#c94b55"), true, 6.0)
+    draw_string(ThemeDB.fallback_font, Vector2(34, 123), "CONTRATTO  %d/3   •   COMPLETATI %d" % [quest_progress, quest_completions], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#c5d0c8"))
+
+    # Comandi mobili: joystick sempre visibile e due pulsanti separati.
+    var joy_center := Vector2(size.x * 0.19, size.y * 0.83)
+    draw_circle(joy_center, JOYSTICK_RADIUS, Color(0.04, 0.07, 0.09, 0.62))
+    draw_arc(joy_center, JOYSTICK_RADIUS, 0, TAU, 48, Color("#b7c4c0", 0.65), 3.0)
+    draw_circle(joy_center + move_vector * 42.0, 28.0, Color("#d4c29b", 0.88))
+    var attack_center := Vector2(size.x * 0.72, size.y * 0.84)
+    draw_circle(attack_center, ATTACK_RADIUS, Color("#783b35", 0.92))
+    draw_arc(attack_center, ATTACK_RADIUS, 0, TAU, 48, Color("#e6b987"), 3.0)
+    draw_string(ThemeDB.fallback_font, attack_center + Vector2(-28, 7), "ATTACCO", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+    var skill_center := Vector2(size.x * 0.89, size.y * 0.74)
+    draw_circle(skill_center, SKILL_RADIUS, Color("#315b83", 0.94))
+    draw_arc(skill_center, SKILL_RADIUS, 0, TAU, 48, Color("#a9d8ed"), 3.0)
+    draw_string(ThemeDB.fallback_font, skill_center + Vector2(-23, 5), "SKILL", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+    if skill_timer > 0.0:
+        draw_string(ThemeDB.fallback_font, skill_center + Vector2(-12, 27), "%.0f" % skill_timer, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+
+    if floating_timer > 0.0:
+        draw_string(ThemeDB.fallback_font, Vector2(20, size.y * 0.22), floating_text, HORIZONTAL_ALIGNMENT_LEFT, size.x - 40, 16, floating_color)
+    if is_dead:
+        draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.015, 0.025, 0.72))
+        draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.46), "EROE SCONFITTO", HORIZONTAL_ALIGNMENT_CENTER, size.x, 30, Color("#f0c4a0"))
+        draw_string(ThemeDB.fallback_font, Vector2(0, size.y * 0.52), "TOCCA PER RIPROVARE", HORIZONTAL_ALIGNMENT_CENTER, size.x, 18, Color.WHITE)
+
+func _draw_path(size: Vector2, camera_offset: Vector2) -> void:
+    var points := PackedVector2Array()
+    for i in range(-8, 9):
+        points.append(Vector2(0, i * 95.0) + camera_offset)
+    draw_polyline(points, Color("#554b3c"), 74.0, true)
+    draw_polyline(points, Color("#76694f"), 60.0, true)
+    for i in range(-12, 13):
+        var p := Vector2(0, i * 95.0) + camera_offset
+        if p.y > -30 and p.y < size.y + 30:
+            draw_circle(p + Vector2(-17, 0), 4.0, Color("#b49a6c"))
+            draw_circle(p + Vector2(16, 0), 3.0, Color("#443e35"))
+
+func _draw_trees(size: Vector2, camera_offset: Vector2) -> void:
+    for x in range(-5, 6):
+        for y in range(-7, 8):
+            if abs(x) < 2:
+                continue
+            var p := Vector2(x * 145.0, y * 145.0) + camera_offset + Vector2(0, 24)
+            if p.x < -70 or p.x > size.x + 70 or p.y < -80 or p.y > size.y + 80:
+                continue
+            draw_circle(p + Vector2(4, 9), 28, Color(0.025, 0.045, 0.035, 0.5))
+            draw_circle(p, 29, Color("#243d2b"))
+            draw_circle(p + Vector2(-8, -8), 20, Color("#35543a"))
+            draw_circle(p + Vector2(7, -13), 12, Color("#496846"))
+            draw_circle(p + Vector2(-8, -12), 4, Color("#7d9360"))
+
+func _draw_crystals(size: Vector2, camera_offset: Vector2) -> void:
+    for raw in [Vector2(-330, -250), Vector2(340, 210), Vector2(-370, 340), Vector2(390, -380)]:
+        var p: Vector2 = raw + camera_offset
+        if p.x < -40 or p.x > size.x + 40 or p.y < -40 or p.y > size.y + 40:
+            continue
+        var gem := PackedVector2Array([p + Vector2(0, -23), p + Vector2(13, 0), p + Vector2(0, 26), p + Vector2(-13, 0)])
+        draw_colored_polygon(gem, Color("#36a9c5"))
+        draw_line(p + Vector2(0, -18), p + Vector2(0, 20), Color("#a7f0ee"), 3.0)
+
+func _draw_player(p: Vector2) -> void:
+    var bob := sin(world_clock * 7.0) * 2.0
+    draw_circle(p + Vector2(0, 24), 24, Color(0.02, 0.03, 0.03, 0.45))
+    # Mantello, armatura e dettagli del personaggio.
+    var cape := PackedVector2Array([p + Vector2(-18, -8 + bob), p + Vector2(18, -8 + bob), p + Vector2(22, 27 + bob), p + Vector2(0, 39 + bob), p + Vector2(-22, 27 + bob)])
+    draw_colored_polygon(cape, Color("#762f3c"))
+    draw_circle(p + Vector2(0, bob), 18, Color("#b28a52"))
+    draw_circle(p + Vector2(0, -2 + bob), 14, Color("#344c65"))
+    draw_circle(p + Vector2(0, -19 + bob), 11, Color("#c58c69"))
+    draw_arc(p + Vector2(0, -20 + bob), 12, PI, TAU, 24, Color("#e4c078"), 5.0)
+    var blade_end := p + player_facing * 43.0 + Vector2(0, -4)
+    draw_line(p + player_facing * 12.0, blade_end, Color("#e3e7e5"), 5.0)
+    draw_line(p + player_facing * 12.0, blade_end, Color("#9fc7d6"), 2.0)
+    draw_circle(p + Vector2(-5, -21 + bob), 2.0, Color("#2a211d"))
+    draw_circle(p + Vector2(5, -21 + bob), 2.0, Color("#2a211d"))
+    if hit_flash > 0.0:
+        draw_arc(p, 31.0, 0, TAU, 36, Color("#ff766e", 0.9), 4.0)
+
+func _draw_enemy(p: Vector2) -> void:
+    draw_circle(p + Vector2(0, 23), 25, Color(0.01, 0.015, 0.02, 0.45))
+    draw_colored_polygon(PackedVector2Array([p + Vector2(-20, -8), p + Vector2(0, -22), p + Vector2(20, -8), p + Vector2(17, 24), p + Vector2(-17, 24)]), Color("#4b343d"))
+    draw_circle(p + Vector2(0, -19), 13, Color("#9a7771"))
+    draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -24), p + Vector2(-17, -39), p + Vector2(-3, -29)]), Color("#c5a17b"))
+    draw_colored_polygon(PackedVector2Array([p + Vector2(12, -24), p + Vector2(17, -39), p + Vector2(3, -29)]), Color("#c5a17b"))
+    draw_circle(p + Vector2(-5, -20), 2.8, Color("#ff6559"))
+    draw_circle(p + Vector2(5, -20), 2.8, Color("#ff6559"))
+    draw_rect(Rect2(p + Vector2(-29, -51), Vector2(58, 7)), Color("#211b20"), true, 3.0)
+    draw_rect(Rect2(p + Vector2(-28, -50), Vector2(56.0 * enemy_hp / enemy_max_hp, 5)), Color("#c84c55"), true, 2.0)
