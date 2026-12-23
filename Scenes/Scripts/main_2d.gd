@@ -17,6 +17,7 @@ var attack_timer := 0.0
 var skill_timer := 0.0
 var spawn_timer := 0.0
 var hit_flash := 0.0
+var camera_shake_timer := 0.0
 var attack_anim_timer := 0.0
 var skill_anim_timer := 0.0
 var enemy_hit_flash := 0.0
@@ -60,6 +61,7 @@ func _process(delta: float) -> void:
     attack_timer = maxf(0.0, attack_timer - delta)
     skill_timer = maxf(0.0, skill_timer - delta)
     hit_flash = maxf(0.0, hit_flash - delta)
+    camera_shake_timer = maxf(0.0, camera_shake_timer - delta)
     attack_anim_timer = maxf(0.0, attack_anim_timer - delta)
     skill_anim_timer = maxf(0.0, skill_anim_timer - delta)
     enemy_hit_flash = maxf(0.0, enemy_hit_flash - delta)
@@ -87,6 +89,7 @@ func _process(delta: float) -> void:
                 player_hp = maxf(0.0, player_hp - enemy_damage)
                 _save_progress()
                 hit_flash = 0.18
+                camera_shake_timer = 0.18
                 _float_text("-%d VITA" % int(enemy_damage), Color(1.0, 0.32, 0.28))
                 if player_hp <= 0.0:
                     is_dead = true
@@ -330,7 +333,10 @@ func _load_progress() -> void:
 func _draw() -> void:
     var size := get_viewport_rect().size
     var center := size * 0.5
-    var camera_offset := center - player_pos
+    var shake_offset := Vector2.ZERO
+    if camera_shake_timer > 0.0:
+        shake_offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * camera_shake_timer * 34.0
+    var camera_offset := center - player_pos + shake_offset
 
     # Radura fantasy vista dall'alto: terreno a campiture e sentiero in pietra.
     draw_rect(Rect2(Vector2.ZERO, size), Color("#172a24"))
