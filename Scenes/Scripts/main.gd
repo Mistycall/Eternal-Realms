@@ -437,7 +437,7 @@ func _create_hud() -> void:
     special_button.pressed.connect(_use_special_ability)
     layer.add_child(special_button)
     quest_label = Label.new()
-    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % monster_kills
+    quest_label.text = "CONTRATTO: creature %d/3 • completati: %d" % [quest_progress, quest_completions]
     quest_label.position = Vector2(14, 136)
     quest_label.add_theme_font_size_override("font_size", 14)
     layer.add_child(quest_label)
@@ -489,6 +489,10 @@ func _create_hud() -> void:
     buy_armor_button.text = "COMPRA ARMATURA RUNICA (70 ORO)"
     buy_armor_button.pressed.connect(_buy_rune_armor)
     inventory_box.add_child(buy_armor_button)
+    var open_chest_button := Button.new()
+    open_chest_button.text = "APRI CASSA DEL CACCIATORE"
+    open_chest_button.pressed.connect(_open_hunter_chest)
+    inventory_box.add_child(open_chest_button)
     xp_label = Label.new()
     xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
     xp_label.position = Vector2(14, 112)
@@ -937,6 +941,39 @@ func _equip_armor() -> void:
         status_label.text = "NON POSSIEDI UN'ARMATURA EQUIPAGGIABILE"
         return
     _apply_equipment_stats()
+    _refresh_inventory()
+    _save_progress()
+
+func _open_hunter_chest() -> void:
+    if not inventory_items.has("Cassa del cacciatore"):
+        status_label.text = "NON HAI CASSE DA APRIRE"
+        return
+    inventory_items.erase("Cassa del cacciatore")
+    var reward := randi_range(0, 4)
+    match reward:
+        0:
+            gold_coins += 45
+            status_label.text = "CASSA: TROVATE 45 MONETE D'ORO"
+        1:
+            inventory_items.append("Pozione minore")
+            status_label.text = "CASSA: TROVATA UNA POZIONE"
+        2:
+            inventory_items.append("Frammento runico")
+            status_label.text = "CASSA: TROVATO UN FRAMMENTO RUNICO"
+        3:
+            if not inventory_items.has("Spada runica"):
+                inventory_items.append("Spada runica")
+                status_label.text = "CASSA RARA: SPADA RUNICA!"
+            else:
+                gold_coins += 60
+                status_label.text = "CASSA: 60 ORO (DOPPIONE CONVERTITO)"
+        4:
+            if not inventory_items.has("Armatura runica"):
+                inventory_items.append("Armatura runica")
+                status_label.text = "CASSA RARA: ARMATURA RUNICA!"
+            else:
+                gold_coins += 60
+                status_label.text = "CASSA: 60 ORO (DOPPIONE CONVERTITO)"
     _refresh_inventory()
     _save_progress()
 
