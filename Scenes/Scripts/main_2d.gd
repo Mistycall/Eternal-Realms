@@ -17,6 +17,10 @@ var attack_timer := 0.0
 var skill_timer := 0.0
 var spawn_timer := 0.0
 var hit_flash := 0.0
+var attack_anim_timer := 0.0
+var skill_anim_timer := 0.0
+var enemy_hit_flash := 0.0
+var enemy_attack_anim := 0.0
 var xp := 0
 var level := 1
 var gold := 0
@@ -47,6 +51,10 @@ func _process(delta: float) -> void:
     attack_timer = maxf(0.0, attack_timer - delta)
     skill_timer = maxf(0.0, skill_timer - delta)
     hit_flash = maxf(0.0, hit_flash - delta)
+    attack_anim_timer = maxf(0.0, attack_anim_timer - delta)
+    skill_anim_timer = maxf(0.0, skill_anim_timer - delta)
+    enemy_hit_flash = maxf(0.0, enemy_hit_flash - delta)
+    enemy_attack_anim = maxf(0.0, enemy_attack_anim - delta)
     floating_timer = maxf(0.0, floating_timer - delta)
     spawn_timer = maxf(0.0, spawn_timer - delta)
 
@@ -65,7 +73,9 @@ func _process(delta: float) -> void:
                 enemy_pos += to_player.normalized() * enemy_speed * delta
             elif enemy_attack_timer <= 0.0:
                 enemy_attack_timer = 1.15
+                enemy_attack_anim = 0.28
                 player_hp = maxf(0.0, player_hp - 9.0)
+                _save_progress()
                 hit_flash = 0.18
                 _float_text("-9 VITA", Color(1.0, 0.32, 0.28))
                 if player_hp <= 0.0:
@@ -116,9 +126,11 @@ func _attack() -> void:
     if is_dead or attack_timer > 0.0:
         return
     attack_timer = 0.42
+    attack_anim_timer = 0.24
     var distance := player_pos.distance_to(enemy_pos)
     if enemy_hp > 0.0 and distance < 112.0:
         enemy_hp = maxf(0.0, enemy_hp - 34.0)
+        enemy_hit_flash = 0.16
         _float_text("−34", Color(1.0, 0.83, 0.45))
         if enemy_hp <= 0.0:
             _defeat_enemy()
@@ -129,8 +141,10 @@ func _use_skill() -> void:
     if is_dead or skill_timer > 0.0:
         return
     skill_timer = 8.0
+    skill_anim_timer = 0.55
     if enemy_hp > 0.0 and player_pos.distance_to(enemy_pos) < 190.0:
         enemy_hp = maxf(0.0, enemy_hp - 65.0)
+        enemy_hit_flash = 0.22
         _float_text("COLPO ARCANO −65", Color(0.42, 0.82, 1.0))
         if enemy_hp <= 0.0:
             _defeat_enemy()
@@ -145,13 +159,12 @@ func _defeat_enemy() -> void:
     quest_progress += 1
     floating_text = "NEMICO SCONFITTO  +50 XP  +10 ORO"
     floating_timer = 1.8
-    if xp >= 100:
+    while xp >= 100:
         xp -= 100
         level += 1
         player_max_hp += 5.0
         player_hp = player_max_hp
         floating_text = "LIVELLO %d!" % level
-        _save_progress()
     if quest_progress >= 3:
         quest_progress = 0
         quest_completions += 1
@@ -232,6 +245,9 @@ func _draw() -> void:
             var shade := 0.025 * float((x * 7 + y * 11) % 3)
             draw_circle(p, 43.0, Color(0.12 + shade, 0.22 + shade, 0.17 + shade))
             draw_circle(p + Vector2(18, -12), 3.0, Color("#526347"))
+            for blade in range(3):
+                var grass_pos := p + Vector2(-24 + blade * 10, 28 + (blade % 2) * 5)
+                draw_line(grass_pos, grass_pos + Vector2(-3, -9), Color("#668052", 0.72), 2.0)
     _draw_path(size, camera_offset)
     _draw_trees(size, camera_offset)
     _draw_crystals(size, camera_offset)
@@ -308,17 +324,29 @@ func _draw_crystals(size: Vector2, camera_offset: Vector2) -> void:
 
 func _draw_player(p: Vector2) -> void:
     var bob := sin(world_clock * 7.0) * 2.0
-    draw_circle(p + Vector2(0, 24), 24, Color(0.02, 0.03, 0.03, 0.45))
+    draw_circle(p + Vector2(0, 25), 27, Color(0.02, 0.03, 0.03, 0.48))
+    if skill_anim_timer > 0.0:
+        var pulse := 1.0 - skill_anim_timer / 0.55
+        draw_arc(p, 42.0 + pulse * 48.0, 0, TAU, 56, Color("#65d9ee", 0.8 - pulse * 0.5), 5.0)
+        draw_arc(p, 55.0 + pulse * 48.0, 0, TAU, 56, Color("#b5a0ff", 0.55 - pulse * 0.35), 2.0)
     # Mantello, armatura e dettagli del personaggio.
     var cape := PackedVector2Array([p + Vector2(-18, -8 + bob), p + Vector2(18, -8 + bob), p + Vector2(22, 27 + bob), p + Vector2(0, 39 + bob), p + Vector2(-22, 27 + bob)])
     draw_colored_polygon(cape, Color("#762f3c"))
     draw_circle(p + Vector2(0, bob), 18, Color("#b28a52"))
     draw_circle(p + Vector2(0, -2 + bob), 14, Color("#344c65"))
+    draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -8 + bob), p + Vector2(0, -15 + bob), p + Vector2(13, -8 + bob), p + Vector2(10, 10 + bob), p + Vector2(-10, 10 + bob)]), Color("#71869a"))
+    draw_line(p + Vector2(-10, 1 + bob), p + Vector2(10, 1 + bob), Color("#d6bd83"), 3.0)
     draw_circle(p + Vector2(0, -19 + bob), 11, Color("#c58c69"))
     draw_arc(p + Vector2(0, -20 + bob), 12, PI, TAU, 24, Color("#e4c078"), 5.0)
-    var blade_end := p + player_facing * 43.0 + Vector2(0, -4)
-    draw_line(p + player_facing * 12.0, blade_end, Color("#e3e7e5"), 5.0)
-    draw_line(p + player_facing * 12.0, blade_end, Color("#9fc7d6"), 2.0)
+    var swing := 0.0
+    if attack_anim_timer > 0.0:
+        swing = (1.0 - attack_anim_timer / 0.24) * 1.35 - 0.55
+    var blade_dir := player_facing.rotated(swing)
+    var blade_end := p + blade_dir * (43.0 if attack_anim_timer <= 0.0 else 65.0) + Vector2(0, -4)
+    draw_line(p + blade_dir * 12.0, blade_end, Color("#e3e7e5"), 6.0)
+    draw_line(p + blade_dir * 12.0, blade_end, Color("#9fc7d6"), 2.5)
+    if attack_anim_timer > 0.0:
+        draw_arc(p + player_facing * 30.0, 37.0, player_facing.angle() - 0.8, player_facing.angle() + 0.8, 24, Color("#f6dfaa", 0.9), 4.0)
     draw_circle(p + Vector2(-5, -21 + bob), 2.0, Color("#2a211d"))
     draw_circle(p + Vector2(5, -21 + bob), 2.0, Color("#2a211d"))
     if hit_flash > 0.0:
@@ -327,10 +355,12 @@ func _draw_player(p: Vector2) -> void:
 func _draw_enemy(p: Vector2) -> void:
     draw_circle(p + Vector2(0, 23), 25, Color(0.01, 0.015, 0.02, 0.45))
     draw_colored_polygon(PackedVector2Array([p + Vector2(-20, -8), p + Vector2(0, -22), p + Vector2(20, -8), p + Vector2(17, 24), p + Vector2(-17, 24)]), Color("#4b343d"))
-    draw_circle(p + Vector2(0, -19), 13, Color("#9a7771"))
+    draw_circle(p + Vector2(0, -19), 13, Color("#9a7771") if enemy_hit_flash <= 0.0 else Color("#f2c5ad"))
     draw_colored_polygon(PackedVector2Array([p + Vector2(-12, -24), p + Vector2(-17, -39), p + Vector2(-3, -29)]), Color("#c5a17b"))
     draw_colored_polygon(PackedVector2Array([p + Vector2(12, -24), p + Vector2(17, -39), p + Vector2(3, -29)]), Color("#c5a17b"))
     draw_circle(p + Vector2(-5, -20), 2.8, Color("#ff6559"))
     draw_circle(p + Vector2(5, -20), 2.8, Color("#ff6559"))
+    if enemy_attack_anim > 0.0:
+        draw_arc(p, 34.0, 0.2, 2.7, 24, Color("#e56c69", 0.9), 4.0)
     draw_rect(Rect2(p + Vector2(-29, -51), Vector2(58, 7)), Color("#211b20"), true, 3.0)
     draw_rect(Rect2(p + Vector2(-28, -50), Vector2(56.0 * enemy_hp / enemy_max_hp, 5)), Color("#c84c55"), true, 2.0)
