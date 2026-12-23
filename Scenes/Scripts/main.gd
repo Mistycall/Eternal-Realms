@@ -19,6 +19,12 @@ var hero_hp := 100.0
 var enemy_attack_timer := 0.0
 var health_fill: ColorRect
 var attack_anim := 0.0
+var enemy_hp_fill: MeshInstance3D
+var xp := 0
+var hero_level := 1
+var xp_label: Label
+var restart_button: Button
+var is_dead := false
 
 func _ready() -> void:
     _create_world()
@@ -260,6 +266,12 @@ func _create_enemy(pos: Vector3) -> void:
         horn.size = Vector3(0.18, 0.55, 0.18)
         var hn := _add_mesh(enemy, horn, _mat(Color(0.62, 0.58, 0.47)), Vector3(side * 0.2, 2.22, 0))
         hn.rotation.z = side * -0.35
+    var hp_back := BoxMesh.new()
+    hp_back.size = Vector3(1.0, 0.09, 0.06)
+    _add_mesh(enemy, hp_back, _mat(Color(0.08, 0.04, 0.04)), Vector3(0, 2.62, 0))
+    var hp_front := BoxMesh.new()
+    hp_front.size = Vector3(0.96, 0.055, 0.07)
+    enemy_hp_fill = _add_mesh(enemy, hp_front, _mat(Color(0.72, 0.08, 0.10), 0.45), Vector3(0, 2.62, -0.04))
 
 func _create_hud() -> void:
     var layer := CanvasLayer.new()
@@ -293,6 +305,18 @@ func _create_hud() -> void:
     attack.add_theme_font_size_override("font_size", 20)
     attack.pressed.connect(_attack)
     layer.add_child(attack)
+    xp_label = Label.new()
+    xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
+    xp_label.position = Vector2(14, 112)
+    xp_label.add_theme_font_size_override("font_size", 14)
+    layer.add_child(xp_label)
+    restart_button = Button.new()
+    restart_button.text = "RIPROVA"
+    restart_button.position = Vector2(250, 560)
+    restart_button.size = Vector2(220, 90)
+    restart_button.visible = false
+    restart_button.pressed.connect(_restart_game)
+    layer.add_child(restart_button)
     var help := Label.new()
     help.text = "TRASCINA A SINISTRA PER MUOVERTI"
     help.position = Vector2(18, 1190)
@@ -318,6 +342,8 @@ func _unhandled_input(event: InputEvent) -> void:
         _attack()
 
 func _physics_process(delta: float) -> void:
+    if is_dead:
+        return
     world_time += delta
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
@@ -366,11 +392,44 @@ func _physics_process(delta: float) -> void:
             if health_fill:
                 health_fill.size.x = 290.0 * hero_hp / 100.0
             status_label.text = "ATTENZIONE! IL NEMICO TI ATTACCA"
+            if hero_hp <= 0.0:
+                is_dead = true
+                status_label.text = "SEI STATO SCONFITTO"
+                restart_button.visible = true
+        if enemy_hp_fill:
+            enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
         if enemy_hp <= 0.0:
             enemy_node.queue_free()
             enemy_node = null
+            xp += 50
+            if xp >= 100:
+                xp -= 100
+                hero_level += 1
+                hero_hp = 100.0
+                if health_fill:
+                    health_fill.size.x = 290.0
+                status_label.text = "LIVELLO AUMENTATO!"
+            else:
+                status_label.text = "NEMICO SCONFITTO! +50 XP"
+            xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
+
+func _restart_game() -> void:
+    hero_hp = 100.0
+    enemy_hp = 100.0
+    is_dead = false
+    if health_fill:
+        health_fill.size.x = 290.0
+    if enemy_node and is_instance_valid(enemy_node):
+        enemy_node.queue_free()
+    _create_enemy(Vector3(3.8, 0, -12))
+    restart_button.visible = false
+    status_label.text = "ETERNAL REALMS  •  RITORNO ALL'AVVENTURA"
+    hero.global_position = Vector3(0, 0.16, 5)
+    hero.velocity = Vector3.ZERO
 
 func _attack() -> void:
+    if is_dead:
+        return
     if attack_cooldown > 0.0:
         return
     attack_cooldown = 0.55
@@ -378,6 +437,8 @@ func _attack() -> void:
     status_label.text = "ETERNAL REALMS  •  ATTACCO!"
     if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 3.2:
         enemy_hp = maxf(0.0, enemy_hp - 34.0)
+        if enemy_hp_fill:
+            enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
         if enemy_hp <= 0.0:
             status_label.text = "NEMICO SCONFITTO!"
     var base_rotation := hero_visual.rotation.y
