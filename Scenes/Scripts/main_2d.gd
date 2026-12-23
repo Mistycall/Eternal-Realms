@@ -219,6 +219,9 @@ func _defeat_enemy() -> void:
     quest_progress += 1
     floating_text = "NEMICO SCONFITTO  +50 XP  +10 ORO"
     floating_timer = 1.8
+    var found_potion := kills % 4 == 0
+    if found_potion:
+        potion_count += 1
     while xp >= 100:
         xp -= 100
         level += 1
@@ -230,6 +233,8 @@ func _defeat_enemy() -> void:
         quest_completions += 1
         gold += 30
         floating_text = "CONTRATTO COMPLETATO  +30 ORO"
+    if found_potion:
+        floating_text = "POZIONE TROVATA!  +1"
     spawn_timer = 1.5
     _save_progress()
 
