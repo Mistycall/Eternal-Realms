@@ -36,6 +36,14 @@ var special_button: Button
 var special_cooldown := 0.0
 var race_visual: Node3D
 var hero_class_name := "Guerriero"
+var gold_coins := 0
+var monster_kills := 0
+var inventory_items: Array[String] = []
+var inventory_label: Label
+var quest_label: Label
+var inventory_panel: PanelContainer
+var dungeon_marker: MeshInstance3D
+var dungeon_notice_cooldown := 0.0
 
 func _ready() -> void:
     _create_world()
@@ -159,6 +167,24 @@ void fragment() {
         var cn := _add_mesh(self, crystal, crystal_mat, p + Vector3(0, 1, 0))
         cn.rotation_degrees = Vector3(0, randf_range(0, 60), randf_range(-8, 8))
     _create_enemy(Vector3(3.8, 0, -12))
+    _create_dungeon_gate()
+
+func _create_dungeon_gate() -> void:
+    var gate := Node3D.new()
+    gate.position = Vector3(0, 0, -25)
+    add_child(gate)
+    var ring := TorusMesh.new()
+    ring.inner_radius = 1.15
+    ring.outer_radius = 1.42
+    var portal_mat := _mat(Color(0.12, 0.30, 0.85), 0.25, 0.25)
+    portal_mat.emission_enabled = true
+    portal_mat.emission = Color(0.04, 0.16, 0.85)
+    portal_mat.emission_energy_multiplier = 1.6
+    var portal := _add_mesh(gate, ring, portal_mat, Vector3(0, 1.7, 0))
+    portal.rotation.x = PI * 0.5
+    var core := _add_mesh(gate, CylinderMesh.new(), portal_mat, Vector3(0, 1.7, 0))
+    core.scale = Vector3(1.15, 0.08, 1.15)
+    dungeon_marker = portal
 
 func _create_tree(pos: Vector3, s: float) -> void:
     var tree := Node3D.new()
@@ -327,6 +353,25 @@ func _create_hud() -> void:
     special_button.add_theme_font_size_override("font_size", 20)
     special_button.pressed.connect(_use_special_ability)
     layer.add_child(special_button)
+    quest_label = Label.new()
+    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % monster_kills
+    quest_label.position = Vector2(14, 136)
+    quest_label.add_theme_font_size_override("font_size", 14)
+    layer.add_child(quest_label)
+    var inventory_button := Button.new()
+    inventory_button.text = "ZAINO"
+    inventory_button.position = Vector2(14, 170)
+    inventory_button.size = Vector2(130, 58)
+    inventory_button.pressed.connect(_toggle_inventory)
+    layer.add_child(inventory_button)
+    inventory_panel = PanelContainer.new()
+    inventory_panel.position = Vector2(14, 235)
+    inventory_panel.size = Vector2(300, 180)
+    inventory_panel.visible = false
+    layer.add_child(inventory_panel)
+    inventory_label = Label.new()
+    inventory_label.text = "INVENTARIO\\nVuoto"
+    inventory_panel.add_child(inventory_label)
     xp_label = Label.new()
     xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
     xp_label.position = Vector2(14, 112)
@@ -388,6 +433,10 @@ func _physics_process(delta: float) -> void:
     if is_dead:
         return
     world_time += delta
+    dungeon_notice_cooldown = maxf(0.0, dungeon_notice_cooldown - delta)
+    if hero.global_position.distance_to(Vector3(0, 0, -25)) < 3.0 and dungeon_notice_cooldown <= 0.0:
+        dungeon_notice_cooldown = 3.0
+        status_label.text = "PORTALE DEL DUNGEON: ACCESSO IN PREPARAZIONE"
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     special_cooldown = maxf(0.0, special_cooldown - delta)
     if special_button:
@@ -459,6 +508,7 @@ func _physics_process(delta: float) -> void:
             else:
                 status_label.text = "NEMICO SCONFITTO! +50 XP"
             xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
+            _grant_monster_rewards()
 
 func _apply_character_build() -> void:
     var race := race_select.get_item_text(race_select.selected)
@@ -567,6 +617,28 @@ func _use_special_ability() -> void:
             xp -= 100
             hero_level += 1
         xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
+        _grant_monster_rewards()
+
+func _grant_monster_rewards() -> void:
+    monster_kills += 1
+    gold_coins += 10
+    inventory_items.append("Pozione minore")
+    quest_label.text = "MISSIONE: sconfiggi 3 creature (%d/3)" % mini(monster_kills, 3)
+    if monster_kills >= 3:
+        quest_label.text = "MISSIONE COMPLETATA! Ricompensa: 30 oro"
+        gold_coins += 30
+    _refresh_inventory()
+
+func _refresh_inventory() -> void:
+    if inventory_label:
+        var contents := "INVENTARIO\\nOro: %d\\n" % gold_coins
+        for item in inventory_items:
+            contents += "• %s\\n" % item
+        inventory_label.text = contents
+
+func _toggle_inventory() -> void:
+    inventory_panel.visible = not inventory_panel.visible
+    _refresh_inventory()
 
 func _restart_game() -> void:
     hero_hp = 100.0
