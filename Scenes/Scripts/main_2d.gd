@@ -62,7 +62,7 @@ func _process(delta: float) -> void:
     floating_timer = maxf(0.0, floating_timer - delta)
     spawn_timer = maxf(0.0, spawn_timer - delta)
 
-    if not is_dead:
+    if not is_dead and not menu_open:
         var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
         var direction := move_vector if move_touch_id >= 0 else keyboard
         if direction.length() > 0.12:
@@ -134,6 +134,7 @@ func _input(event: InputEvent) -> void:
                             sword_equipped = not sword_equipped
                     elif menu_tab == 2:
                         skill_timer = 0.0
+                    _save_progress()
                 queue_redraw()
                 return
             if menu_button.has_point(event.position):
