@@ -32,6 +32,10 @@ var hero_damage := 34.0
 var race_select: OptionButton
 var class_select: OptionButton
 var build_label: Label
+var special_button: Button
+var special_cooldown := 0.0
+var race_visual: Node3D
+var hero_class_name := "Guerriero"
 
 func _ready() -> void:
     _create_world()
@@ -205,6 +209,8 @@ func _create_player() -> void:
 
     hero_visual = Node3D.new()
     hero.add_child(hero_visual)
+    race_visual = Node3D.new()
+    hero_visual.add_child(race_visual)
     armor_material = _mat(Color(0.15, 0.22, 0.34), 0.45, 0.45)
     var armor := armor_material
     var leather := _mat(Color(0.22, 0.12, 0.07))
@@ -314,6 +320,13 @@ func _create_hud() -> void:
     attack.add_theme_font_size_override("font_size", 20)
     attack.pressed.connect(_attack)
     layer.add_child(attack)
+    special_button = Button.new()
+    special_button.text = "ABILITÀ"
+    special_button.position = Vector2(730, 1080)
+    special_button.size = Vector2(190, 110)
+    special_button.add_theme_font_size_override("font_size", 20)
+    special_button.pressed.connect(_use_special_ability)
+    layer.add_child(special_button)
     xp_label = Label.new()
     xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
     xp_label.position = Vector2(14, 112)
@@ -376,6 +389,10 @@ func _physics_process(delta: float) -> void:
         return
     world_time += delta
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
+    special_cooldown = maxf(0.0, special_cooldown - delta)
+    if special_button:
+        special_button.disabled = special_cooldown > 0.0
+        special_button.text = "ABILITÀ (%.0f)" % special_cooldown if special_cooldown > 0.0 else "ABILITÀ"
     var input_dir := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
     if move_touch_id >= 0:
         input_dir = move_vector
@@ -463,6 +480,33 @@ func _apply_character_build() -> void:
     }
     skin_material.albedo_color = race_colors[race]
     armor_material.albedo_color = armor_colors[hero_class]
+    hero_class_name = hero_class
+    for child in race_visual.get_children():
+        child.queue_free()
+    var feature_mat := _mat(race_colors[race], 0.65)
+    if race == "Elfo" or race == "Elfo oscuro":
+        for side in [-1.0, 1.0]:
+            var ear := PrismMesh.new()
+            ear.size = Vector3(0.32, 0.13, 0.12)
+            var ear_node := _add_mesh(race_visual, ear, feature_mat, Vector3(side * 0.29, 1.98, 0))
+            ear_node.rotation.z = side * -0.22
+    elif race == "Licantropo":
+        for side in [-1.0, 1.0]:
+            var claw := PrismMesh.new()
+            claw.size = Vector3(0.13, 0.34, 0.13)
+            var claw_node := _add_mesh(race_visual, claw, feature_mat, Vector3(side * 0.46, 1.02, -0.06))
+            claw_node.rotation.z = side * 0.18
+    elif race == "Vampiro":
+        var collar := _box(race_visual, Vector3(0.56, 0.52, 0.12), _mat(Color(0.28, 0.015, 0.035)), Vector3(0, 1.54, 0.29))
+        collar.rotation.x = -0.18
+    elif race == "Non morto":
+        var eye_mat := _mat(Color(0.15, 0.85, 0.35), 0.25)
+        eye_mat.emission_enabled = true
+        eye_mat.emission = Color(0.05, 0.6, 0.15)
+        for side in [-1.0, 1.0]:
+            var eye := SphereMesh.new()
+            eye.radius = 0.045
+            _add_mesh(race_visual, eye, eye_mat, Vector3(side * 0.09, 2.0, -0.205))
     hero_speed = 4.8
     hero_damage = 34.0
     match hero_class:
@@ -483,6 +527,46 @@ func _apply_character_build() -> void:
     status_label.text = "PERSONAGGIO AGGIORNATO"
     if health_fill:
         health_fill.size.x = 290.0 * minf(hero_hp, 100.0) / 100.0
+
+func _use_special_ability() -> void:
+    if is_dead or special_cooldown > 0.0:
+        return
+    special_cooldown = 12.0
+    match hero_class_name:
+        "Mago":
+            if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 8.0:
+                enemy_hp = maxf(0.0, enemy_hp - 65.0)
+                status_label.text = "ESPLOSIONE ARCANA!"
+            else:
+                status_label.text = "ENERGIA ARCANA RICARICATA"
+        "Paladino":
+            hero_hp = minf(100.0, hero_hp + 35.0)
+            status_label.text = "LUCE SACRA: +35 VITALITÀ"
+        "Assassino":
+            var forward := -hero.global_transform.basis.z
+            hero.global_position += forward * 3.2
+            status_label.text = "SCATTO OMBRA!"
+        "Druido":
+            hero_hp = minf(100.0, hero_hp + 25.0)
+            if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 7.0:
+                enemy_hp = maxf(0.0, enemy_hp - 25.0)
+            status_label.text = "RADICI VITALI!"
+        _:
+            if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 4.0:
+                enemy_hp = maxf(0.0, enemy_hp - 55.0)
+            status_label.text = "COLPO DEVASTANTE!"
+    if health_fill:
+        health_fill.size.x = 290.0 * hero_hp / 100.0
+    if enemy_hp_fill and enemy_node and is_instance_valid(enemy_node):
+        enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / 100.0)
+    if enemy_node and is_instance_valid(enemy_node) and enemy_hp <= 0.0:
+        enemy_node.queue_free()
+        enemy_node = null
+        xp += 50
+        if xp >= 100:
+            xp -= 100
+            hero_level += 1
+        xp_label.text = "LIVELLO %d  •  ESPERIENZA %d/100" % [hero_level, xp]
 
 func _restart_game() -> void:
     hero_hp = 100.0
