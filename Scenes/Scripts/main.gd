@@ -30,6 +30,7 @@ var armor_material: StandardMaterial3D
 var skin_material: StandardMaterial3D
 var hero_speed := 4.8
 var hero_damage := 34.0
+var base_hero_damage := 34.0
 var race_select: OptionButton
 var class_select: OptionButton
 var build_label: Label
@@ -52,6 +53,7 @@ var dungeon_notice_cooldown := 0.0
 var dungeon_active := false
 var dungeon_arena_position := Vector3(40, 0, -25)
 var dungeon_exit_marker: MeshInstance3D
+var merchant_position := Vector3(-5.0, 0.0, -6.0)
 
 func _ready() -> void:
     _create_world()
@@ -177,6 +179,7 @@ void fragment() {
         cn.rotation_degrees = Vector3(0, randf_range(0, 60), randf_range(-8, 8))
     _create_enemy(Vector3(3.8, 0, -12))
     _create_dungeon_gate()
+    _create_merchant()
 
 func _create_dungeon_gate() -> void:
     var gate := Node3D.new()
@@ -373,6 +376,25 @@ func _create_enemy(pos: Vector3) -> void:
     enemy_hp_fill = _add_mesh(enemy, hp_front, _mat(Color(0.72, 0.08, 0.10), 0.45), Vector3(0, 2.62, -0.04))
     enemy_hp_fill.scale.x = maxf(0.001, enemy_hp / enemy_max_hp)
 
+func _create_merchant() -> void:
+    var merchant := Node3D.new()
+    merchant.position = merchant_position
+    add_child(merchant)
+    var robe := CapsuleMesh.new()
+    robe.radius = 0.42
+    robe.height = 1.45
+    _add_mesh(merchant, robe, _mat(Color(0.28, 0.20, 0.42)), Vector3(0, 0.82, 0))
+    var head := SphereMesh.new()
+    head.radius = 0.28
+    _add_mesh(merchant, head, _mat(Color(0.72, 0.52, 0.38)), Vector3(0, 1.72, 0))
+    var hood := SphereMesh.new()
+    hood.radius = 0.34
+    hood.height = 0.38
+    _add_mesh(merchant, hood, _mat(Color(0.12, 0.10, 0.18)), Vector3(0, 1.88, 0.03))
+    var sign_mesh := BoxMesh.new()
+    sign_mesh.size = Vector3(0.9, 0.55, 0.12)
+    _add_mesh(merchant, sign_mesh, _mat(Color(0.48, 0.29, 0.12)), Vector3(0, 2.45, 0))
+
 func _create_hud() -> void:
     var layer := CanvasLayer.new()
     add_child(layer)
@@ -417,6 +439,12 @@ func _create_hud() -> void:
     quest_label.position = Vector2(14, 136)
     quest_label.add_theme_font_size_override("font_size", 14)
     layer.add_child(quest_label)
+    var merchant_button := Button.new()
+    merchant_button.text = "MERCANTE"
+    merchant_button.position = Vector2(14, 235)
+    merchant_button.size = Vector2(130, 58)
+    merchant_button.pressed.connect(_buy_potion)
+    layer.add_child(merchant_button)
     var save_button := Button.new()
     save_button.text = "SALVA"
     save_button.position = Vector2(155, 170)
@@ -431,7 +459,7 @@ func _create_hud() -> void:
     layer.add_child(inventory_button)
     inventory_panel = PanelContainer.new()
     inventory_panel.position = Vector2(14, 235)
-    inventory_panel.size = Vector2(300, 180)
+    inventory_panel.size = Vector2(300, 235)
     inventory_panel.visible = false
     layer.add_child(inventory_panel)
     var inventory_box := VBoxContainer.new()
@@ -447,6 +475,10 @@ func _create_hud() -> void:
     equip_armor_button.text = "EQUIPAGGIA ARMATURA"
     equip_armor_button.pressed.connect(_equip_armor)
     inventory_box.add_child(equip_armor_button)
+    var use_potion_button := Button.new()
+    use_potion_button.text = "USA POZIONE (+35 HP)"
+    use_potion_button.pressed.connect(_use_potion)
+    inventory_box.add_child(use_potion_button)
     xp_label = Label.new()
     xp_label.text = "LIVELLO 1  •  ESPERIENZA 0/100"
     xp_label.position = Vector2(14, 112)
@@ -656,6 +688,8 @@ func _apply_character_build() -> void:
         "Druido":
             hero_hp = minf(120.0, hero_hp + 10.0)
             hero_speed = 5.0
+    base_hero_damage = hero_damage
+    _apply_equipment_stats()
     build_label.text = "EROE: %s • %s" % [race.to_upper(), hero_class.to_upper()]
     status_label.text = "PERSONAGGIO AGGIORNATO"
     if health_fill:
@@ -788,12 +822,35 @@ func _load_progress() -> void:
 func _apply_equipment_stats() -> void:
     weapon_bonus = 12.0 if equipped_weapon == "Spada del viandante" else 0.0
     armor_reduction = 4.0 if equipped_armor == "Corazza rinforzata" else 0.0
-    var base_damage := 34.0
-    match hero_class_name:
-        "Guerriero": base_damage = 42.0
-        "Mago": base_damage = 50.0
-        "Assassino": base_damage = 30.0
-    hero_damage = base_damage + weapon_bonus
+    hero_damage = base_hero_damage + weapon_bonus
+
+func _buy_potion() -> void:
+    if dungeon_active or hero.global_position.distance_to(merchant_position) > 4.5:
+        status_label.text = "AVVICINATI AL MERCANTE PER COMPRARE"
+        return
+    if gold_coins < 25:
+        status_label.text = "ORO INSUFFICIENTE: SERVONO 25 MONETE"
+        return
+    gold_coins -= 25
+    inventory_items.append("Pozione minore")
+    status_label.text = "POZIONE ACQUISTATA: -25 ORO"
+    _refresh_inventory()
+    _save_progress()
+
+func _use_potion() -> void:
+    if not inventory_items.has("Pozione minore"):
+        status_label.text = "NON HAI POZIONI"
+        return
+    if hero_hp >= 100.0:
+        status_label.text = "VITALITÀ GIÀ AL MASSIMO"
+        return
+    inventory_items.erase("Pozione minore")
+    hero_hp = minf(100.0, hero_hp + 35.0)
+    if health_fill:
+        health_fill.size.x = 290.0 * hero_hp / 100.0
+    status_label.text = "POZIONE USATA: +35 VITALITÀ"
+    _refresh_inventory()
+    _save_progress()
 
 func _equip_weapon() -> void:
     if not inventory_items.has("Spada del viandante"):
