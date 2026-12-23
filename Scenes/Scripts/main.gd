@@ -379,7 +379,7 @@ func _attack() -> void:
     if enemy_node and is_instance_valid(enemy_node) and hero.global_position.distance_to(enemy_node.global_position) < 3.2:
         enemy_hp = maxf(0.0, enemy_hp - 34.0)
         if enemy_hp <= 0.0:
-            status_label.text = "NEMICO SCONFITTO!
+            status_label.text = "NEMICO SCONFITTO!"
     var base_rotation := hero_visual.rotation.y
     var tween := create_tween()
     tween.tween_property(hero_visual, "rotation:y", base_rotation + 0.65, 0.12)
