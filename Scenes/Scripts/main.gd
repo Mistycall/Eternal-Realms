@@ -702,6 +702,7 @@ func _grant_monster_rewards() -> void:
         _create_enemy(Vector3(-3.8 if monster_kills % 2 == 1 else 3.8, 0, -12.0 - float(monster_kills) * 2.0))
         status_label.text = "NUOVA CREATURA INDIVIDUATA"
     _refresh_inventory()
+    _save_progress()
 
 func _save_progress() -> void:
     var data := {
